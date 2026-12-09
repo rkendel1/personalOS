@@ -1,8 +1,11 @@
 /**
- * The acceptance conversation against a real model: OpenAI's gpt-4.1-mini through Vercel AI Gateway
- * (OpenAI-compatible; FeltKit's "custom" provider) when AI_GATEWAY_API_KEY is set, else OpenAI with
- * OPENAI_API_KEY. The key goes to FeltKit's credential custody as FELTKIT_CREDENTIAL_<ID> and is
- * checked to appear in no record. Skipped, with the reason, when no key is set.
+ * The acceptance conversation against a real model. The first key set decides the provider:
+ *   ANTHROPIC_API_KEY   Anthropic Messages directly (FeltKit's "anthropic" provider), claude-sonnet-5-5
+ *   AI_GATEWAY_API_KEY  OpenAI's gpt-4.1-mini through Vercel AI Gateway (OpenAI-compatible; "custom")
+ *   OPENAI_API_KEY      OpenAI, gpt-4.1-mini
+ * PERSONALOS_TEST_MODEL overrides the model. The key goes to FeltKit's credential custody as
+ * FELTKIT_CREDENTIAL_<ID> and is checked to appear in no record. Skipped, with the reason, when no key is set.
+ * The same conversation passing on more than one provider is the evidence that the turn does not depend on one.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,13 +15,15 @@ import { clockFor } from "../feltkit/_clock.js";
 import { addDays } from "../feltkit/_dates.js";
 
 const ZONE = "America/New_York";
-const REAL = process.env.AI_GATEWAY_API_KEY
+const REAL = process.env.ANTHROPIC_API_KEY
+  ? { variable: "FELTKIT_CREDENTIAL_ANTHROPIC", key: process.env.ANTHROPIC_API_KEY, selection: { provider: "anthropic", model: process.env.PERSONALOS_TEST_MODEL ?? "claude-sonnet-5-5", credentialRef: "credential-ref:anthropic" } }
+  : process.env.AI_GATEWAY_API_KEY
   ? { variable: "FELTKIT_CREDENTIAL_AI_GATEWAY", key: process.env.AI_GATEWAY_API_KEY, selection: { provider: "custom", model: process.env.PERSONALOS_TEST_MODEL ?? "openai/gpt-4.1-mini", endpoint: "https://ai-gateway.vercel.sh/v1", credentialRef: "credential-ref:ai-gateway" } }
   : process.env.OPENAI_API_KEY
     ? { variable: "FELTKIT_CREDENTIAL_OPENAI", key: process.env.OPENAI_API_KEY, selection: { provider: "openai", model: process.env.PERSONALOS_TEST_MODEL ?? "gpt-4.1-mini", credentialRef: "credential-ref:openai" } }
     : null;
 
-test("real model: the acceptance conversation", { skip: REAL ? false : "no AI_GATEWAY_API_KEY or OPENAI_API_KEY", timeout: 120_000 }, async () => {
+test("real model: the acceptance conversation", { skip: REAL ? false : "no ANTHROPIC_API_KEY, AI_GATEWAY_API_KEY or OPENAI_API_KEY", timeout: 120_000 }, async () => {
   process.env[REAL!.variable] = REAL!.key;
   const t = await createTestApp();
   const ada = { id: "ada", type: "user" as const, roles: ["owner", "admin"] };

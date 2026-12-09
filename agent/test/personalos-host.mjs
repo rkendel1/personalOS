@@ -108,7 +108,13 @@ if (process.argv[2] === "--report") {
       status: job.status,
       taskId: job.payload.taskId,
     }));
-  console.log(JSON.stringify({ audit, fullAudit, people, reminders, surfaces }));
+  // stdout is a pipe here, where Node writes asynchronously: process.exit() before the write has flushed
+  // truncates a large report (seen at ~146 KB). Wait for this write to be handed to the OS first.
+  await new Promise((resolve, reject) =>
+    process.stdout.write(`${JSON.stringify({ audit, fullAudit, people, reminders, surfaces })}\n`, (error) =>
+      error ? reject(error) : resolve(),
+    ),
+  );
   await runtime.close();
   process.exit(0);
 }
