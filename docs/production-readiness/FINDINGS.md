@@ -79,7 +79,7 @@ Status of each finding is kept current at the end of the file.
   `FELTKIT_STATE_DIR=/data/state FELTKIT_STORAGE=local` and `VOLUME ["/data"]`.
   - Under the real compose file, every durable record is on `/data`; the tmpfs holds only `runtime.json`.
   - Restart, redeploy, host replacement from an archive, and logical backup/restore all keep a created task:
-    `deploy/hetzner/test-durability.sh`, 21/21 checks.
+    `deploy/hetzner/test-durability.sh`, 21/21 checks at the time (51/51 since F-20, the 21 included).
   - The original concern came from FeltKit's *default* state path. The container target overrides that default.
 - **Still unverified:** that production runs an image built this way (DATA-DURABILITY.md §6).
 - **Replaced by** F-19, F-20 and F-21: the real durability risks running it found. Detail in
@@ -204,19 +204,27 @@ Status of each finding is kept current at the end of the file.
 - **Acceptance:** the kill-and-recreate sequence starts without manual steps, and two concurrent containers on one
   volume are still refused.
 
-## F-20 · High · The vault key is in no backup, and the health check passes while the local authority is down
+## F-20 · High · A deployment with a wrong or missing vault key passed verification — **Fixed** (deploy verification)
 
-- **Verify (Run):** restore the volume with a different `FELTKIT_CREDENTIAL_VAULT_KEY`.
-- **Observed:** "credential vault … could not be decrypted … The local authority did not start", yet the container is
-  healthy and serves reads.
-- **Impact:**
-  - Losing the host's env file loses every stored connection credential.
-  - A deploy with a wrong key is not rolled back.
-- **Remediation:**
-  - Keep the key off-host, in the backup set.
-  - Upstream FeltKit: readiness that covers authority and vault.
-  - Meanwhile, a deploy check on an authority-dependent path.
-- **Acceptance:** a wrong key fails the deploy check, and a restore drill includes the key.
+- **Was (Run, baseline image, harness step 12):**
+  - Restoring with a different `FELTKIT_CREDENTIAL_VAULT_KEY` logged "credential vault … could not be decrypted …
+    The local authority did not start".
+  - Yet `/_feltkit/health` answered 200, and remote.sh kept a wrong-key deployment (exit 0, no rollback).
+  - Root cause: FeltKit's health reflects `runtime.state` only. The local authority fails closed without changing
+    it. DATA-DURABILITY.md D-2 has the code references.
+- **Fix:** a required runtime component (`readiness/component.ts`, FeltKit's existing components contract) asks the
+  one existing authority for a decision (`feltkit/readiness.ts`). `/_feltkit/health` is 503 until it answers.
+  - No new API, sidecar, state machine or authority.
+  - Liveness stays process-only, so there is no restart loop.
+- **Acceptance (Run):** `deploy/hetzner/test-durability.sh` shows:
+  - correct key → ready; wrong, missing or authority failure → not ready, alive, no restart;
+  - through the real remote.sh, a wrong-key and an empty-key deployment fail and roll back, and a later valid one
+    succeeds.
+  - Results: DATA-DURABILITY.md §4.
+- **Not part of this fix:**
+  - *Custody* of the key. It is still only in the host's env file, and rollback does not restore that file. This is
+    tracked with F-21 (an off-host backup set that includes the key).
+  - The upstream remote.sh first-deploy defect (D-2).
 
 ## F-21 · High (if the host is lost) · Backups are same-host, only made at deploy, and the logical backup needs a checkout
 
@@ -261,8 +269,9 @@ Status of each finding is kept current at the end of the file.
 | F-11, F-12, F-15, F-18 | **Fixed** | see slice 1 commit |
 | F-16 | Accepted; Anthropic path passes | needs a CI secret to run on every change |
 | F-03 – F-07, F-09, F-10 | Open | [REMEDIATION-PLAN.md](REMEDIATION-PLAN.md) slices 4–10 |
-| F-05 | **Withdrawn** (state is on the volume) | `deploy/hetzner/test-durability.sh` 21/21; production host itself unverified |
+| F-05 | **Withdrawn** (state is on the volume) | `deploy/hetzner/test-durability.sh` (51/51 since F-20); production host itself unverified |
 | F-22 | **Fixed** (W1) | `tests/work-model.test.ts`; WORK-MODEL.md |
-| F-19, F-20, F-21 | Open | [DATA-DURABILITY.md](DATA-DURABILITY.md) §5, §7 |
+| F-20 | **Fixed** (deploy verification) | `deploy/hetzner/test-durability.sh` steps 1, 6, 9–12; key custody carried by F-21 |
+| F-19, F-21 | Open | [DATA-DURABILITY.md](DATA-DURABILITY.md) §5, §7 |
 | F-13, F-14 | Open | hygiene |
 | F-17 | Accepted | — |

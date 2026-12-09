@@ -34,8 +34,9 @@ Labels used below:
     followed by a recreate), a **new container refuses to start** until an operator removes `/data/state/owner.lock`.
     Outage, not data loss (Run, §5).
   - **D-2, vault key outside every backup.** The vault key lives only in the host's env file. A volume restored
-    without that exact key starts and reports **healthy**, but the local AuthBoundry does not start and every stored
-    connection credential is unreadable (Run, §5).
+    without that exact key used to start and report **healthy** while the local AuthBoundry was down and every stored
+    connection credential unreadable. **The health half is fixed (F-20):** readiness now fails, and remote.sh rolls
+    such a deployment back (Run, §4 tests 6, 9–12). Custody of the key is still open (§5).
   - **D-3, backups on the same disk.** The deploy-time backups are on the same host as the data, and only made on
     deploy. Losing the host loses the data and its backups together (Read, §5).
 
@@ -89,10 +90,12 @@ value. It was not run against production.
 ## 4. Tests run
 
 `deploy/hetzner/test-durability.sh <image>`: one script, run locally against the real image and the real
-`compose.yml`, on throwaway host directories. It touches no real host. The last run passed 21 of 21 checks:
+`compose.yml`, on throwaway host directories. It touches no real host. The last run (2026-12-09, after F-20) passed
+51 of 51 checks, including the original 21:
 
 ```
-TMPDIR=<scratch> deploy/hetzner/test-durability.sh boundry-personalos:durability-test   # exit 0, "PASS: 21 checks"
+TMPDIR=<scratch> deploy/hetzner/test-durability.sh boundry-personalos:f20-readiness boundry-personalos:baseline-30322ab
+# exit 0, "PASS: 51 checks". The second argument is optional: an image from before F-20, to record the old behavior.
 ```
 
 The image was built the way hetzner-deploy builds it: `.feltkit/deploy` from `feltkit deploy --target container`,
@@ -110,14 +113,19 @@ with `deploy.json`'s `afterFrom` (libssl3) inserted after `FROM node:26-slim`.
 | 3. Redeploy | `compose down` then `up --force-recreate` (a new container, as remote.sh does) | Task present, same session |
 | 4. Misconfigured redeploy | Add `FELTDB_URL` to the env file and start | Refused with "FELTDB_URL is set for production. Refusing to start rather than store state anywhere else". The volume's content hash is unchanged. After the fix, the task is present |
 | 5. Host replacement | Stop. `tar --numeric-owner -czf` the volume (remote.sh's command), restore onto a new host directory with the same env file, start | Task present, same session |
-| 6. Host replacement, wrong vault key | Same archive, a different `FELTKIT_CREDENTIAL_VAULT_KEY` | Logged "credential vault … could not be decrypted … The local authority did not start". **Observed: health check healthy, task reads still work** (D-2) |
+| 6. Host replacement, wrong vault key | Same archive, a different `FELTKIT_CREDENTIAL_VAULT_KEY` | Docker `unhealthy`; `/_feltkit/health` 503 (`unhealthy`, readiness `failed`); `/readiness/` 503; the public body names no path, key or reason; the log says the vault could not be decrypted; the process keeps running with 0 restarts. Observed, not asserted: task reads with the old session still work (reads need no authority). **Before F-20 this was healthy** (D-2) |
 | 7. Logical backup and restore | Stopped volume: `feltkit backup create --env production`, `verify`, then `restore` into an empty volume on a new host directory; a second restore; start; sign in | 39 records in 9 collections; verifies; the `tasks` collection is present and `_feltkit_sessions` is excluded. Restore succeeds, a second restore is refused (non-empty target). The old token is invalid (sessions re-issued). Sign-in with the password works and the task is present |
-| 8. Negative control | A fresh, empty volume | No account: the checks above would detect a loss |
+| 9. Missing vault key | An empty env file | Refused at start ("FELTKIT_CREDENTIAL_VAULT=1 needs FELTKIT_CREDENTIAL_VAULT_KEY"); never healthy |
+| 10. Authority start failure, not the vault | `chmod 000 state.authority` | Unhealthy, readiness `failed`; the log says "The local authority did not start"; running, 0 restarts |
+| 11. Deployment verification and rollback | The installed `remote.sh`, unmodified, under `env -i`, over a running service: a valid deployment; a wrong key in `compose.next.yml`; an empty key; a valid one again; then a wrong key written into the host's secrets file | Valid: exit 0, ready, task present. Wrong key: exit 1, "not healthy within 120s", "rolled back: personalos healthy again", no key material in the output, the previous `compose.yml` back, ready, task present. Empty key: exit 1, rolled back, ready. Valid again: exit 0, ready. Host secrets file wrong: exit 1, "STILL unhealthy after rollback"; once the key is restored, ready with the task present |
+| 12. The old behavior | Baseline image `30322ab` (no readiness component), the same wrong-key `compose.next.yml` | **remote.sh exit 0: the wrong-key deployment was kept** (the F-20 defect). Then the fixed image redeploys: ready |
+| 13. Negative control | A fresh, empty volume | No account: the checks above would detect a loss |
 
 Separately reproduced (Run, commands in §5): the stale owner lock (D-1), and the stable-hostname mitigation.
 
-**Read, not run:** the hetzner-deploy rollback path. If the new container is unhealthy, remote.sh restores the
-tarballs and the previous image tag.
+**Run (test 11):** the hetzner-deploy rollback path, on this machine. If the new container does not become healthy,
+remote.sh restores the tarballs, the previous `.env` and the previous compose file. It was not run on the production
+host. (Test 8 was the old negative control, now test 13.)
 
 ## 5. Risks found
 
@@ -162,20 +170,121 @@ remediation is an operator runbook step:
 2. Remove `state/owner.lock`.
 3. Start.
 
-### D-2 (High, recoverability): the vault key is outside every backup, and the health check does not notice
+### D-2 (High, recoverability): the vault key is outside every backup; the health check did not notice it was wrong
 
-- The key exists only in `/etc/boundry/secrets/personalos.env`. remote.sh backs up mounts, not the env file. FeltKit's
-  logical backup includes neither the vault nor the key.
-- With the wrong key, the container **starts and reports healthy**. The local AuthBoundry did not start, and stored
-  credentials are unreadable (Run, test 6).
-  - Surfaces gated by AuthBoundry (`feltkit/_authority.ts`; `invocationstate.authorityUnavailable`) are designed to
-    fail closed. That was Read, not measured end to end here.
-  - The health check does not reflect this, so remote.sh would not roll back a deploy that lost its key.
-- **Remediation:**
-  - Store the vault key in the operator's secret manager, off-host, and treat it as part of every backup set.
-  - Ask FeltKit for a readiness signal that covers the local authority and the vault, so `/_feltkit/health` or a
-    readiness endpoint fails. That is upstream.
-  - Until then, extend the deploy health check to probe an authority-dependent path.
+D-2 had two parts. The deploy-verification part is **fixed** (F-20, below). Keeping the key safe is not: it moves to
+D-3 and F-21, as part of the off-host backup set.
+
+**Before (Run, baseline image `30322ab`; harness step 12):**
+- With a wrong key, the container started and reported **healthy**. The local AuthBoundry did not start, and stored
+  credentials were unreadable.
+- Why, from the code:
+  - The compose health check fetches `/_feltkit/health` (`deploy/hetzner/compose.yml`).
+  - With no components, FeltKit answers that endpoint 200 whenever `runtime.state === "ready"`
+    (`@feltdb/feltkit/dist/server/index.js`, `/_feltkit/health`).
+  - A failed local authority only sets its own `#status` to `failed`, logs "The local authority did not start", and
+    fails closed (`dist/runtime/local-authority.js`). It does not change `runtime.state`.
+  - The vault decrypts lazily (`dist/runtime/credentials.js`, `CredentialVault.read()`). A wrong key surfaces only as
+    `CUSTODY_UNAVAILABLE` when something reads it, and the local authority's start is the first reader.
+- So remote.sh's `wait_healthy` accepted the deployment, the deploy exited 0, and nothing rolled back.
+- **The baseline image with a wrong-key `compose.next.yml` through the real remote.sh: exit 0, kept.**
+
+**After:** a required runtime component, `readiness`, joins `/_feltkit/health`. It uses FeltKit's existing components
+contract (`feltkit({ components })`, `defineComponent`); there is no new API, service or sidecar. The pieces:
+- `feltkit/readiness.ts`, the action `readiness:authority`: one `ctx.authority.decide` for the capability
+  `personalos.tasks.read` on behalf of `user:readiness-probe`, a principal that can never be an account (account ids
+  are `acct_…`).
+  - `deny` or `allow` means the authority answered.
+  - `unavailable` means the local authority did not start, or the hosted one is unreachable.
+  - The probe grants nothing and touches no credential.
+- `readiness/component.ts` does the following:
+  - probes once at start, and again at most every `PERSONALOS_READINESS_RECHECK_MS` (default 10 minutes), because
+    every decision is recorded;
+  - reports `ready`, `failed`, `starting` or `unconfigured`;
+  - logs the reason on failure.
+- `feltkit/app.ts`: the component, declared `required: true` and `network: "none"`, runs as the principal
+  `component:readiness`. That principal holds only the role `readiness` (`readiness.probe`).
+- It is not a second authority. The decision is made by the one AuthBoundry the app already uses. The component
+  holds only the last answer and when it was checked.
+
+### Readiness contract
+
+| Signal | Endpoint | Meaning | Who uses it |
+|---|---|---|---|
+| **Liveness** | the process is running (Docker `State.Status`) | The process exists. Nothing remote is checked, so a failing authority or vault never causes a restart loop: `restart: unless-stopped` acts only on process exit, and Docker never restarts a container for being unhealthy | Docker restart policy |
+| **Readiness** | `GET /_feltkit/health` (200 only when ready; 503 otherwise). `GET /readiness/` is the component's own view | The runtime is ready, **and** the authority answers decisions. With the local authority, that also means it started, so the vault decrypted with the configured key and its state is readable. A wrong key, a missing key, or an authority start failure all give 503 | Docker health check, then remote.sh |
+| **Deployment verification** | remote.sh `wait_healthy` (Docker health = `healthy` within the wait) | The new container became ready. If it did not, remote.sh restores the previous `.env`, `compose.yml` and the mounted data, then starts them again | `@appport/hetzner-deploy` |
+
+The public bodies name no reason, path, key or credential. They hold only states and short fixed details; the
+harness asserts the absence of vault, decrypt, credential and `/data` text. Operators get the reason in the log.
+
+**What it proves:**
+- With the local authority (`FELTKIT_CREDENTIAL_VAULT=1`, production):
+  - the vault decrypted with the configured key;
+  - the authority's state was readable;
+  - the authority started, which reads and writes its own credentials in the vault;
+  - it answers a decision.
+- No credential is created, changed or deleted by the probe.
+
+**What it does not prove:**
+- That every stored connection credential is valid at its provider.
+- With a hosted authority (`AUTHBOUNDRY_URL`), anything about a local vault. It proves only that the hosted
+  authority answers.
+- That it stays ready between probes. A failure after start shows within one recheck interval.
+- There is no independent public vault-status API; the vault is proved through the authority's start. That would
+  be upstream (EXECUTION-PLACEMENT U10).
+- With neither a vault nor a hosted authority configured (isolated test or boot-check environments), the component
+  is `unconfigured`. That is 503 too, so it is never reported ready.
+- The public-URL check that `hetzner-deploy` runs after remote.sh exits 0 only fails the command. It does not roll
+  back.
+
+### Rollback: exercised, and its limits
+
+The installed `node_modules/@appport/hetzner-deploy/remote.sh` was run unmodified, under `env -i`, on throwaway
+directories (harness step 11). The results:
+- A valid deployment: exit 0, ready.
+- A wrong key in `compose.next.yml`:
+  - "not healthy within 120s" then "rolled back: personalos healthy again";
+  - exit 1;
+  - `compose.yml` is the previous one, and the service is ready with the data intact;
+  - no key material in the output.
+- An empty key: exit 1, rolled back, ready.
+- A valid deployment after those: exit 0, ready.
+
+Limits:
+- **Rollback does not restore the host's secrets file.** If the key is changed in
+  `/etc/boundry/secrets/personalos.env` itself, the deployment fails ("STILL unhealthy after rollback", exit 1).
+  The data is restored, and the service stays not ready until the operator restores the key (harness step 11, last
+  case). It is never marked successful.
+- remote.sh 0.1.0 cannot make a **first** deploy into an `.env` that lacks the image variable when the compose file
+  requires it (`${BOUNDRY_PERSONALOS_IMAGE:?…}`). In that case `docker compose ps` fails, and `set -euo pipefail` ends
+  the script with exit 1 before anything is backed up or deployed. Nothing breaks, and production is not in this
+  state, because its `.env` names the image. Upstream: hetzner-deploy.
+- Rollback ran only on this machine, not on the production host.
+
+### Operator runbook: a deployment failed readiness
+
+1. remote.sh exits 1 with "not healthy within …" and the redacted last log lines.
+2. Look for the cause in the log:
+   - "credential vault … could not be decrypted": the wrong key;
+   - "FELTKIT_CREDENTIAL_VAULT=1 needs FELTKIT_CREDENTIAL_VAULT_KEY": the key is missing;
+   - "The local authority did not start: …": another start failure, such as an unreadable `state.authority`;
+   The component's own warning (`ctx.log.warn`) does **not** reach `docker logs` under `feltkit start` in FeltKit 0.6.0
+   (Run): FeltKit's line above is the one to read. `GET /_feltkit/health` names which check failed
+   (`components.readiness.checks.authority`), never why.
+3. If it says "rolled back: … healthy again", the previous release is serving and nothing else is needed. Fix the
+   key in the deployment and redeploy.
+4. If it says "STILL unhealthy after rollback", the host's secrets file is wrong. Restore the vault key into it from
+   its off-host copy, then run `docker compose up -d --force-recreate personalos` in the compose directory. Then
+   check:
+   ```bash
+   curl -s http://127.0.0.1:${BOUNDRY_PORT_PERSONALOS:-21012}/_feltkit/health   # 200, components.readiness.state "ready"
+   ```
+5. Never "fix" it by removing the component. A 503 here means stored credentials are unusable.
+
+**Still open (custody):**
+- The key exists only in the host's env file. Keep it in the operator's secret manager, off-host, as part of every
+  backup set. That is D-3 / F-21.
 
 ### D-3 (High if the host is lost): backups are local, only made at deploy time, and incomplete
 
@@ -241,4 +350,8 @@ No production setting was changed. No production data was read, written, migrate
    backup.
 4. D-1: an upstream request to FeltDB for a crash-safe lock. Until it ships, either add the runbook step, or adopt
    the stable `hostname:` after review of its tradeoff.
-5. D-2: an upstream request to FeltKit for authority and vault readiness in health.
+5. D-2: **done in this repository** (F-20), through FeltKit's components contract. Upstream, still worth asking:
+   - FeltKit: a vault and authority readiness check, so every app gets it without a component; and surfacing
+     component `ctx.log` output under `feltkit start`.
+   - hetzner-deploy: fix the first deploy into an `.env` without the image variable; optionally restore the env file
+     on rollback.
