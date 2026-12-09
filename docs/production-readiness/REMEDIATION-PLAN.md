@@ -18,7 +18,7 @@ when it is not this repository.
 | 7 | F-04 | One work view (a query) over the six records, one status vocabulary, used by web, extension and iOS | Contract test of the mapping; iOS lists all work | PersonalOS | Planned; after 6 |
 | 8 | F-09 | iOS: work list with approve/answer through the same functions; push once the platform has a channel | From the app alone: see, approve with digest, see it complete | PersonalOS; push: FeltKit / AppPort Services | Planned |
 | 9 | F-07 | Agent onto FeltKit project agents (control, evidence, one store); dynamic model | Agent work is a FeltKit agent task | PersonalOS; needs `@appport/eve-world-feltdb` published and EVE-COMPOSITION past Phase 0 | **Blocked by external dependency** |
-| 10 | F-05 | Verify production state location on the host; restart and backup/restore drill | Restart keeps data; drill recorded | Operator | **Needs host access** |
+| 10 | F-05, F-19–F-21 | Durability: reproduced locally (DATA-DURABILITY.md, `deploy/hetzner/test-durability.sh` 21/21). Remaining: operator read-only host check, off-host backup with the vault key, lock runbook | Host check recorded; off-host restore drill passes the script | Operator + upstream (FeltDB lock, FeltKit readiness) | **Local verification done; host needs access** |
 | 11 | F-13, F-14 | Move the deploy tool to devDependencies at an exact version; remove committed build output | — | PersonalOS | Hygiene |
 
 ## What is deliberately not planned

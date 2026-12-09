@@ -71,19 +71,19 @@ Status of each finding is kept current at the end of the file.
   into one status vocabulary for every surface. No new state machine: each record stays authoritative.
 - **Acceptance:** every surface lists the person's work from one query; a contract test pins the status mapping.
 
-## F-05 · Blocker (unverified) · Production state may live on a tmpfs
+## F-05 · Withdrawn · Production state may live on a tmpfs
 
-- **Where:** `deploy/hetzner/compose.yml`: `/app/.feltkit/production` is `tmpfs … size=16m`; only
-  `FELTKIT_CREDENTIAL_VAULT_DIR=/data/vault` is on the volume. Neither `FELTKIT_STATE_DIR` nor `FELTDB_URL` is set in
-  the repository.
-- **Verify:** FeltKit defaults local production state to `<project>/.feltkit/production/state`
-  (FeltKit `docs/AGENT-OPERATIONS.md:360`), and local authority state to `.feltkit/<env>/authority`
-  (`docs/LOCAL-AUTHORITY.md:27`). **Unverified:** the host's `/etc/boundry/secrets/personalos.env` is outside the
-  repository and may set one of them.
-- **Impact if unset:** every restart loses all user data and authority state; a 16 MB cap.
-- **Remediation:** an operator checks the host env file. If neither is set, set `FELTKIT_STATE_DIR=/data/state` in
-  compose (setting it **and** `FELTDB_URL` fails at start, so do not add it blindly). Then a backup/restore drill.
-- **Acceptance:** a container restart keeps a created task; `feltkit backup --env production` and restore recorded.
+- **Where:** `deploy/hetzner/compose.yml` mounts a tmpfs at `/app/.feltkit/production`, and the repository sets
+  neither `FELTKIT_STATE_DIR` nor `FELTDB_URL`.
+- **Verified (Run):** the image hetzner-deploy builds (`feltkit deploy --target container`) bakes in
+  `FELTKIT_STATE_DIR=/data/state FELTKIT_STORAGE=local` and `VOLUME ["/data"]`.
+  - Under the real compose file, every durable record is on `/data`; the tmpfs holds only `runtime.json`.
+  - Restart, redeploy, host replacement from an archive, and logical backup/restore all keep a created task:
+    `deploy/hetzner/test-durability.sh`, 21/21 checks.
+  - The original concern came from FeltKit's *default* state path. The container target overrides that default.
+- **Still unverified:** that production runs an image built this way (DATA-DURABILITY.md §6).
+- **Replaced by** F-19, F-20 and F-21: the real durability risks running it found. Detail in
+  [DATA-DURABILITY.md](DATA-DURABILITY.md).
 
 ## F-06 · High · No execution placement: control plane, execution and state are one process
 
@@ -180,6 +180,46 @@ Status of each finding is kept current at the end of the file.
 
 ---
 
+## F-19 · High · After an unclean exit, a new container refuses to start until the owner lock is removed
+
+- **Where:** `@feltdb/core/dist/local-state-lock.js`: a lock recorded by another hostname is never judged stale.
+  The container hostname is the container id.
+- **Verify (Run):** start, `docker kill -s KILL`, then `compose up --force-recreate`.
+- **Expected:** recovery, because nothing holds the state.
+- **Observed:** a restart loop, "state is already open in another process (pid 7 on 97357c0cf9e0)". Restarting the
+  *same* container recovers.
+- **Impact:** an outage on a deploy whose stop exceeds 30 s, on host replacement from a crash-consistent snapshot, and
+  in hetzner-deploy's rollback, which restores the stale lock with the tarball. No data loss.
+- **Remediation:**
+  - Upstream FeltDB: a crash-safe lock, kernel-held or leased.
+  - Here: an operator runbook step. Alternatively a stable compose `hostname:`, which was reproduced to recover
+    automatically but has a concurrency tradeoff (DATA-DURABILITY.md D-1).
+- **Acceptance:** the kill-and-recreate sequence starts without manual steps, and two concurrent containers on one
+  volume are still refused.
+
+## F-20 · High · The vault key is in no backup, and the health check passes while the local authority is down
+
+- **Verify (Run):** restore the volume with a different `FELTKIT_CREDENTIAL_VAULT_KEY`.
+- **Observed:** "credential vault … could not be decrypted … The local authority did not start", yet the container is
+  healthy and serves reads.
+- **Impact:**
+  - Losing the host's env file loses every stored connection credential.
+  - A deploy with a wrong key is not rolled back.
+- **Remediation:**
+  - Keep the key off-host, in the backup set.
+  - Upstream FeltKit: readiness that covers authority and vault.
+  - Meanwhile, a deploy check on an authority-dependent path.
+- **Acceptance:** a wrong key fails the deploy check, and a restore drill includes the key.
+
+## F-21 · High (if the host is lost) · Backups are same-host, only made at deploy, and the logical backup needs a checkout
+
+- **Read:** hetzner-deploy keeps tarballs in `/var/backups/hetzner-deploy/personalos` on the same host, only at
+  deploy time.
+- **Run:** `feltkit backup` cannot run from the production image ("No feltkit/ directory in /app").
+- **Remediation:** a scheduled off-host volume backup together with the vault key, plus a restore drill
+  (DATA-DURABILITY.md §7).
+- **Acceptance:** a restored host, from the off-host copy, passes `test-durability.sh`'s checks.
+
 ## Status
 
 | Finding | Status | Evidence |
@@ -190,6 +230,7 @@ Status of each finding is kept current at the end of the file.
 | F-11, F-12, F-15, F-18 | **Fixed** | see slice 1 commit |
 | F-16 | Accepted; Anthropic path passes | needs a CI secret to run on every change |
 | F-03 – F-07, F-09, F-10 | Open | [REMEDIATION-PLAN.md](REMEDIATION-PLAN.md) slices 4–10 |
-| F-05 | Open, needs host access | operator |
+| F-05 | **Withdrawn** (state is on the volume) | `deploy/hetzner/test-durability.sh` 21/21; production host itself unverified |
+| F-19, F-20, F-21 | Open | [DATA-DURABILITY.md](DATA-DURABILITY.md) §5, §7 |
 | F-13, F-14 | Open | hygiene |
 | F-17 | Accepted | — |
