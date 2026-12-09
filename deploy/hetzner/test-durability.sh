@@ -250,6 +250,7 @@ echo "BOUNDRY_PERSONALOS_IMAGE=$image" >> "$deploy_dir/.env"
 dcd up -d personalos
 for _ in $(seq 1 90); do [ "$(readiness_state)" = ready/ready ] && break; sleep 1; done
 [ "$(readiness_state)" = ready/ready ] && ok "the running service before deployment: ready" || die "the starting service is not ready: $(readiness_state)"
+token="$(signin)"; [ -n "$token" ] || die "sign-in on the running service failed" # this volume is step 5's archive
 
 rc="$(remote "$image")"
 [ "$rc" = 0 ] && grep -q "personalos healthy on $image" "$work/remote.log" && ok "valid deployment: remote.sh keeps it (exit 0, healthy)" || { cat "$work/remote.log" >&2; die "valid deployment failed (exit $rc)"; }
