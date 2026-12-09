@@ -600,6 +600,12 @@ export const actions = app.collection(
     /** "none": ran on the user's explicit request. "required": waits for the user (destructive, or model-chosen). */
     approval: s.enum(["none", "required"] as const),
     input: s.record(s.unknown()),
+    /**
+     * A proposal's identity for approval: SHA-256 of its kind and input (feltkit/_ops.ts proposalDigest). The
+     * person approves with the digest of the proposal they were shown; any other is refused. Absent on records
+     * proposed before it existed, for which it is computed from the stored kind and input.
+     */
+    digest: s.optional(s.string({ minLength: 64, maxLength: 64 })),
     evidence: s.optional(s.object({ collection: s.string(), id: s.string(), version: s.number(), verified: s.boolean() })),
     error: s.optional(s.object({ code: s.string(), message: s.string() })),
     via: s.enum(["chat", "ui", "model", "job", "agent"] as const),

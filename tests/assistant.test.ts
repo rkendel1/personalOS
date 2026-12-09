@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createTestApp, type TestApp } from "@feltdb/feltkit/testing";
 import { api } from "../feltkit/_generated/api.js";
+import { digestFor } from "./fixtures/approve.js";
 
 const TODAY = "2026-11-11";
 const TZ = 300; // UTC-5
@@ -166,15 +167,15 @@ test("DoD 9: destructive requests are proposed, wait for approval, and the log s
 
     // An agent holding the permission can only propose approval; a person approves.
     const bot = t.as({ id: "ada", type: "agent", roles: ["owner"] });
-    await assert.rejects(bot.mutation(api.actions.approve, { id: proposal!.id }));
-    proposal = await t.as("ada").mutation(api.actions.approve, { id: proposal!.id });
+    await assert.rejects(bot.mutation(api.actions.approve, { id: proposal!.id, digest: await digestFor(t, proposal!.id) }));
+    proposal = await t.as("ada").mutation(api.actions.approve, { id: proposal!.id, digest: await digestFor(t, proposal!.id) });
     assert.equal(proposal!.status, "succeeded");
     assert.deepEqual(await t.as("ada").query(api.tasks.list, {}), []);
     assert.match((await reply(t, conversationId)).text, /Approved and done: Deleted task: Dentist appointment/);
     const log = await t.as("ada").query(api.actions.list, {});
     assert.deepEqual(log.map((a) => [a.kind, a.status, a.approval]), [["task.delete", "succeeded", "required"], ["task.create", "succeeded", "none"]], "the approved proposal is the one log row");
     assert.deepEqual([log[0]!.evidence?.collection, log[0]!.evidence?.verified], ["tasks", true]);
-    await assert.rejects(t.as("ada").mutation(api.actions.approve, { id: proposal!.id }), { code: "FAILED_PRECONDITION" });
+    await assert.rejects(t.as("ada").mutation(api.actions.approve, { id: proposal!.id, digest: await digestFor(t, proposal!.id) }), { code: "FAILED_PRECONDITION" });
   } finally {
     await t.close();
   }
@@ -316,6 +317,46 @@ test("weekly review: a real job posts the look back and ahead into its own threa
     assert.deepEqual(next.map((j: any) => j.runAt), [new Date(reviewAt! + 7 * 86_400_000).toISOString()]);
     await ada.mutation(api.weekly.configure, { day: null, time: "18:00", tzOffset: TZ });
     assert.deepEqual(await ada.mutation(api.weekly.fire, { reviewAt: reviewAt! + 7 * 86_400_000 }), { sent: false });
+  } finally {
+    await t.close();
+  }
+});
+
+test("approval binds to the proposal shown: another proposal's digest or a forged one is refused and changes nothing", async () => {
+  const t = await createTestApp();
+  try {
+    const { conversationId } = await say(t, "add dentist appointment to my list");
+    await say(t, "add renew passport to my list", conversationId);
+    await say(t, "delete the dentist task", conversationId);
+    await say(t, "delete the passport task", conversationId);
+    const proposed = await t.as("ada").query(api.actions.list, { status: "proposed" });
+    const dentist = proposed.find((a) => /dentist/i.test(a.summary))!;
+    const passport = proposed.find((a) => /passport/i.test(a.summary))!;
+    assert.ok(dentist && passport, `two proposals: ${JSON.stringify(proposed.map((a) => a.summary))}`);
+    assert.match(dentist.digest ?? "", /^[0-9a-f]{64}$/, "a proposal carries its digest");
+    assert.notEqual(dentist.digest, passport.digest, "different proposals, different digests");
+
+    const refused = async (digest: string) => {
+      const error = await t.as("ada").mutation(api.actions.approve, { id: dentist.id, digest }).then(() => null, (e: { code?: string; details?: { reason?: string } }) => e);
+      assert.deepEqual([error?.code, error?.details?.reason], ["CONFLICT", "DIGEST_MISMATCH"]);
+    };
+    await refused(passport.digest!); // a real digest, of the other proposal
+    await refused("f".repeat(64)); // forged
+    assert.equal((await t.as("ada").query(api.tasks.list, {})).length, 2, "nothing was deleted");
+    assert.deepEqual((await t.as("ada").query(api.actions.list, { status: "proposed" })).map((a) => a.id).sort(), [dentist.id, passport.id].sort(), "both still wait");
+
+    const done = await t.as("ada").mutation(api.actions.approve, { id: dentist.id, digest: dentist.digest! });
+    assert.equal(done.status, "succeeded");
+    assert.deepEqual((await t.as("ada").query(api.tasks.list, {})).map((x) => x.title), ["Renew passport"], "exactly the approved one ran");
+
+    // A proposal stored before digests existed: actions:list computes its digest, and approving with it works.
+    const raw = t.runtime.instance.handle("app").collection("actions");
+    await raw.update(passport.id, { digest: undefined });
+    assert.equal(((await raw.find({})) as Array<{ id: string; digest?: string }>).find((a) => a.id === passport.id)?.digest, undefined, "precondition: no stored digest");
+    const listed = (await t.as("ada").query(api.actions.list, { status: "proposed" })).find((a) => a.id === passport.id)!;
+    assert.equal(listed.digest, passport.digest, "the computed digest equals the one stored at proposal time");
+    assert.equal((await t.as("ada").mutation(api.actions.approve, { id: passport.id, digest: listed.digest! })).status, "succeeded");
+    assert.deepEqual(await t.as("ada").query(api.tasks.list, {}), []);
   } finally {
     await t.close();
   }

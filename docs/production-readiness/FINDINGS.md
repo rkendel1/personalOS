@@ -1,0 +1,195 @@
+# Findings
+
+**Dated:** 2026-12-09, against `main` at `112b1ba`. Evidence labels as in [BASELINE.md](BASELINE.md):
+Run, Read, Prior evidence, Unverified.
+
+Severity: **Blocker** (production blocker) · **High** · **Medium** · **Low** · **Accepted** (accepted limitation).
+Status of each finding is kept current at the end of the file.
+
+---
+
+## F-01 · Blocker · Platform pinned three minor releases behind; Node baseline below the platform's
+
+- **Where:** `package.json` (`@feltdb/feltkit` 0.3.34), `.github/workflows/ci.yml` (`node-version: 22`),
+  `deploy/hetzner/deploy.json` (`expectFrom: node:22-slim`).
+- **Verify:** `npm view @feltdb/feltkit version engines` → 0.6.0, `node >=26`. `npx feltkit codegen` on 0.6.0 prints
+  "Node 22.23.5 is older than FeltKit supports (Node 26+)".
+- **Expected:** the released platform, on the Node it supports.
+- **Observed:** 0.3.34 on Node 22. Every platform capability this initiative depends on (remote workers and placement,
+  digest-bound invocation approval, work grants and delegated approvals, agent control, quotas) arrived in 0.4.0–0.6.0
+  ([DEPENDENCY-DELTA.md](DEPENDENCY-DELTA.md) §3).
+- **Impact:** compute independence, human takeover and abuse limits cannot be adopted; security fixes since 0.3.34
+  are not deployed.
+- **Remediation:** upgrade FeltKit, stack-ui and resolver-client together; move CI, the container base image and the
+  deploy check to Node 26.
+- **Acceptance:** CI green on Node 26 with FeltKit 0.6.0; `feltkit` prints no Node warning; the deployed image is
+  `node:26-slim`.
+
+## F-02 · High · PersonalOS's own approvals bind to a record id, not to what the person saw
+
+- **Where:** `feltkit/actions.ts:15-44` (`approve({ id })`); callers `src/chat.tsx:266`, `src/screens.tsx:465`.
+- **Verify (Read):** the mutation reads the proposal by id and executes its stored `input`. No digest is passed or
+  checked. Contrast model proposals, approved through FeltKit with `inputDigest` (`src/chat.tsx:93-96`, e2e
+  `approve-binding.mjs`).
+- **Expected:** "approval is bound to the exact action and its inputs" (initiative §2C): the approval names the input
+  the person reviewed, and a different input is refused.
+- **Observed:** the stored input is never changed after creation (Run: `grep -n "patch(actions" feltkit/*.ts` patches
+  only `status`, `decidedAt`, `evidence`, `error`), so today an id does identify one input. The binding is an
+  invariant of the current code, not a checked contract: a future change that edits a proposal, or a client showing a
+  stale summary, approves something the person did not see.
+- **Impact:** weaker approval integrity than the platform path for the same product; two approval semantics.
+- **Remediation:** compute a canonical digest of `{kind, input}` at proposal time, store it, return it to clients, and
+  require it in `approve`; refuse a mismatch with `DIGEST_MISMATCH`, changing nothing.
+- **Acceptance:** tests: approving with the right digest runs once; with another proposal's digest or a forged one
+  is refused and runs nothing; both UI call sites send the digest they display.
+
+## F-03 · High · PersonalOS duplicates the platform invocation lifecycle
+
+- **Where:** `feltkit/invocations.ts`, `invocationstate.ts`, `_invocation.ts`; collection `invocations`
+  (`feltkit/app.ts:832-888`).
+- **Verify (Read):** its own states (`accepted … failed`), attempts counter, digest idempotency and processing job,
+  instead of FeltKit's `ctx.invocations` (present since 0.3.x, with approval and placement since 0.4–0.6).
+- **Expected (initiative §5):** "FeltKit owns platform-level invocation lifecycle, dispatch, durability, and recovery.
+  AnywhereAide owns user-facing task and conversation semantics."
+- **Observed:** PersonalOS owns both for summons. It is tested and works (prior evidence: "recovery: processing
+  interrupted after it began … finishes on the job's next run, once").
+- **Impact:** placement, digest-bound approval and worker execution from FeltKit cannot apply to summoned work without
+  a migration. Two lifecycles to secure.
+- **Remediation:** migrate summons to `ctx.invocations` with PersonalOS keeping only the user-facing record
+  (conversation, interpretation, result). Needs a data migration for existing `invocations` records and the iOS
+  contract (`personalos.invocation/1`) kept stable at the HTTP boundary.
+- **Acceptance:** the iOS and Chrome contract tests pass unchanged; the invocation's lifecycle, attempts and approval
+  are FeltKit's records; no PersonalOS state enum duplicates them.
+
+## F-04 · Medium · Six user-facing work records with six state vocabularies
+
+- **Where:** BASELINE §3: `messages`/agent task, `actions`, `invocations`, `interactions` (free-string `state`),
+  `xPosts`, `agentwork`, `researchRuns`.
+- **Impact:** "what is happening with my request" has a different answer per surface; the iOS app only understands
+  `invocations`. Cross-surface continuity works by conversation id, not by one work identity.
+- **Remediation:** after F-03, one user-facing **work view** (a query, not a new store) that projects these records
+  into one status vocabulary for every surface. No new state machine: each record stays authoritative.
+- **Acceptance:** every surface lists the person's work from one query; a contract test pins the status mapping.
+
+## F-05 · Blocker (unverified) · Production state may live on a tmpfs
+
+- **Where:** `deploy/hetzner/compose.yml`: `/app/.feltkit/production` is `tmpfs … size=16m`; only
+  `FELTKIT_CREDENTIAL_VAULT_DIR=/data/vault` is on the volume. Neither `FELTKIT_STATE_DIR` nor `FELTDB_URL` is set in
+  the repository.
+- **Verify:** FeltKit defaults local production state to `<project>/.feltkit/production/state`
+  (FeltKit `docs/AGENT-OPERATIONS.md:360`), and local authority state to `.feltkit/<env>/authority`
+  (`docs/LOCAL-AUTHORITY.md:27`). **Unverified:** the host's `/etc/boundry/secrets/personalos.env` is outside the
+  repository and may set one of them.
+- **Impact if unset:** every restart loses all user data and authority state; a 16 MB cap.
+- **Remediation:** an operator checks the host env file. If neither is set, set `FELTKIT_STATE_DIR=/data/state` in
+  compose (setting it **and** `FELTDB_URL` fails at start, so do not add it blindly). Then a backup/restore drill.
+- **Acceptance:** a container restart keeps a created task; `feltkit backup --env production` and restore recorded.
+
+## F-06 · High · No execution placement: control plane, execution and state are one process
+
+- **Where:** BASELINE §2 and §5.
+- **Impact:** no customer-owned or user-owned compute; work stops when the one process stops (it resumes on restart,
+  as jobs are durable).
+- **Remediation:** after F-01, declare `execution` with a `managed` environment and at least one `RemoteEnvironment`,
+  move one consequential job (research steps are the natural first: long, network-bound, idempotent per step) to
+  `ctx.invocations.submit({ placement })`, and run a `createRemoteWorker` in a second process.
+- **Acceptance:** an automated test in this repository: a worker process claims research work, completes it, and a
+  killed worker's lease is reclaimed with `previous` outcomes; restricted work is `UNPLACEABLE` with no live worker.
+
+## F-07 · Medium · The eve agent keeps a second record of work and fixes its own model
+
+- **Where:** `agent/README.md` (FeltDB `AgentTask`, eve SQLite world, idempotency store; `anthropic(...)` model).
+- **Impact:** agent work has a record PersonalOS does not own; inference for the agent is not placeable.
+- **Remediation:** adopt FeltKit project agents (`app.agent(name, { project })`, `feltkitControl()`) once
+  `@appport/eve-world-feltdb` is published and EVE-COMPOSITION leaves Phase 0 (it says "nothing here is implemented
+  yet"). Until then, move the model to eve's dynamic model or a Resolver reference.
+- **Acceptance:** agent work is a FeltKit agent task with control and evidence; one store.
+
+## F-08 · High · The agent is not in CI
+
+- **Where:** `.github/workflows/ci.yml`.
+- **Verify (Run):** the agent suite runs locally on Node 26 (BASELINE §1.2).
+- **Impact:** regressions in delegated execution are invisible.
+- **Remediation:** a CI job on Node 26 running `agent` tests (model-dependent tests already skip without a key).
+- **Acceptance:** the job exists and is green.
+
+## F-09 · Medium · Native iOS is intake-only
+
+- **Where:** BASELINE §4.1.
+- **Impact:** on a phone, approving and continuing work means leaving the app for the browser; there is no push, so
+  "the work is done" or "a decision is needed" never reaches a phone.
+- **Remediation:** push delivery (FeltKit/AppPort Services notification channels; owner: platform) and, in the app, a
+  work list with approve/answer using the same functions as the web. Evaluate FeltKit's `docs/NATIVE.md` before
+  building anything Swift-specific.
+- **Acceptance:** from the iOS app alone, a person sees a needs-approval item, approves it with its digest, and sees it
+  complete.
+
+## F-10 · Medium · No rate limits or cost caps
+
+- **Where:** no `quota` in `feltkit/` (Run). FeltKit 0.6.0 `feltkit readiness` warns in production without an
+  application-wide quota.
+- **Remediation:** an application-wide `quotas` declaration and tighter quotas on model turns, research and web reads.
+- **Acceptance:** a test that the N+1th call in the window is `RATE_LIMITED` and changes nothing.
+
+## F-11 · Medium · Test servers pinned older than what the app ships
+
+- **Where:** `tests/authboundry/package.json` `@authboundry/core` 1.19.0, while the app's `@authboundry/local` 0.1.1
+  resolves 1.20.0.
+- **Remediation:** pin 1.20.0.
+- **Acceptance:** CI prints `@authboundry/core 1.20.0`.
+
+## F-12 · Medium · Duplicate `@appport/services` after any FeltKit ≥0.4
+
+- See [DEPENDENCY-DELTA.md](DEPENDENCY-DELTA.md) §4.2. **Blocked by external dependency** for a single copy
+  (AuthBoundry release). The second copy is private to the AuthBoundry child process.
+- **Remediation now:** make CI's invariant precise: exactly one copy in the application's runtime tree; a copy
+  nested under `@authboundry/core` is reported, not failed.
+
+## F-13 · Low · Deploy tool is a runtime dependency, by range
+
+- `@appport/hetzner-deploy` `^0.1.0` in `dependencies` (used only by `npm run deploy:hetzner` through `npx`).
+
+## F-14 · Low · Committed build output and OS files
+
+- `extension/personalos-extension-0.1.0 2/`, `.DS_Store`.
+
+## F-15 · Low · A fresh clone's `npm test` fails 79 tests without undocumented setup
+
+- **Verify (Run):** BASELINE §1. **Remediation:** a `pretest` that installs `tests/resolver` and `tests/authboundry`
+  when missing, or the README says so.
+
+## F-16 · Accepted · Real-model tests depend on a funded provider account
+
+- **Verify (Run):** with the gateway key, "real model: the acceptance conversation" failed with the gateway's
+  HTTP 402 (no credit); the app told the person "I couldn't finish that … Nothing was changed" (correct behavior).
+  With an Anthropic key (option added to `tests/real-provider.test.ts` in this branch) the same test **passes**
+  (BASELINE §1.3), and the agent's real-model suite passes 17/17 (BASELINE §1.2).
+- **Remediation:** a funded key as a CI secret (`ANTHROPIC_API_KEY`, `APPPORT_AGENT_E2E_ANTHROPIC_API_KEY`) so these
+  run on every change instead of only by hand. Owner: repository admin (secrets).
+
+## F-18 · Low · The committed measure report was stale at the baseline, and CI did not notice
+
+- **Verify (Run):** `measure.json` at `112b1ba` recorded FeltKit 0.3.33 and 108 authored files; the code had 118.
+  `feltkit measure --check` on 0.3.34 passed anyway; on 0.6.0 it fails "measure.json is out of date".
+- **Remediation:** regenerated with the upgrade (`feltkit measure --write`, `npm run measure:doc`); 0.6.0's stricter
+  check keeps it current from now on.
+
+## F-17 · Accepted (documented) · Streamed replies are not resumed after a reconnect; Chrome only; sessions not refreshed
+
+- `docs/LIMITATIONS.md`. Kept.
+
+---
+
+## Status
+
+| Finding | Status | Evidence |
+|---|---|---|
+| F-01 | **Fixed** (commit "Platform currency…") | 181/181 app tests on Node 26 / FeltKit 0.6.0 with real AuthBoundry and a real model; agent 161/161 |
+| F-02 | **Fixed** (commit "Approvals bind…") | New test "approval binds to the proposal shown…" (fails when the server check is removed); real-browser `e2e/ui.mjs` approval executed through the UI |
+| F-08 | **Fixed** (CI agent job) | Agent suite green locally on Node 26 against this branch |
+| F-11, F-12, F-15, F-18 | **Fixed** | see slice 1 commit |
+| F-16 | Accepted; Anthropic path passes | needs a CI secret to run on every change |
+| F-03 – F-07, F-09, F-10 | Open | [REMEDIATION-PLAN.md](REMEDIATION-PLAN.md) slices 4–10 |
+| F-05 | Open, needs host access | operator |
+| F-13, F-14 | Open | hygiene |
+| F-17 | Accepted | — |

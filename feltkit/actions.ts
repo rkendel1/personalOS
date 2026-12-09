@@ -9,19 +9,28 @@ export const list = app.query({
   args: { status: s.optional(s.enum(["proposed", "succeeded", "failed", "rejected"] as const)), limit: s.optional(s.number()) },
   returns: s.array(s.doc(actions)),
   capability: { name: "actions.list", description: "The action log: what the assistant did or proposed, with outcome and evidence." },
-  handler: (ctx, { status, limit }) => ctx.db.find(actions, { owner: ops.me(ctx), ...(status ? { status } : {}) }, { orderBy: [{ field: "seq", direction: "desc" }], limit: Math.min(limit ?? 200, 500) }),
+  handler: async (ctx, { status, limit }) => {
+    const rows = await ctx.db.find(actions, { owner: ops.me(ctx), ...(status ? { status } : {}) }, { orderBy: [{ field: "seq", direction: "desc" }], limit: Math.min(limit ?? 200, 500) });
+    // A proposal is approved by its digest; one made before digests were stored gets it computed here.
+    return rows.map((a) => (a.status === "proposed" && !a.digest ? { ...a, digest: ops.digestOf(a) } : a));
+  },
 });
 
-/** Only a person approves: agents, services and API keys holding the permission can only propose this. */
+/**
+ * Only a person approves: agents, services and API keys holding the permission can only propose this.
+ * The approval names what the person was shown: `digest` is the proposal's (from actions:list), and a different
+ * one (another proposal's, a stale or forged one) is refused with CONFLICT `DIGEST_MISMATCH`, changing nothing.
+ */
 export const approve = app.mutation({
   access: "actions.decide",
   approval: "required",
-  args: { id: s.string() },
+  args: { id: s.string(), digest: s.string({ minLength: 64, maxLength: 64 }) },
   returns: s.doc(actions),
   retry: { sequenceConflicts: 3 },
-  handler: async (ctx, { id }) => {
+  handler: async (ctx, { id, digest }) => {
     const proposal = await ops.own<any>(ctx, actions, id, "action");
     if (proposal.status !== "proposed") fail("FAILED_PRECONDITION", `This action is already ${proposal.status}.`);
+    if (digest !== ops.digestOf(proposal)) fail("CONFLICT", "This approval is for a different proposal than the one waiting: nothing was done. Reload and review it again.", { reason: "DIGEST_MISMATCH" });
     const meta = { via: proposal.via, ...(proposal.conversationId ? { conversationId: proposal.conversationId } : {}), ...(proposal.messageId ? { messageId: proposal.messageId } : {}), proposalId: id } as ops.Meta;
     try {
       const result = await ops.execute(ctx, proposal.kind, proposal.input, meta);

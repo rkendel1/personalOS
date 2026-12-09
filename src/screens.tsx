@@ -462,7 +462,7 @@ export function Activity({ onError, onOpenConversation }: Err & { onOpenConversa
             {a.status === "proposed" && (
               <div className="row end">
                 <button className="secondary" onClick={() => void reject({ id: a.id }).catch(onError)}>Reject</button>
-                <button className="danger" onClick={() => void approve({ id: a.id }).catch(onError)}>Approve</button>
+                <button className="danger" disabled={!a.digest} onClick={() => a.digest && void approve({ id: a.id, digest: a.digest }).catch(onError)}>Approve</button>
               </div>
             )}
           </li>
