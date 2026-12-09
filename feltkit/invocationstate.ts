@@ -72,6 +72,28 @@ export async function moveInvocation(ctx: MutationCtx, inv: any, state: Invocati
 }
 
 /**
+ * Called by actions:approve / actions:reject (as the owner): a request from a surface (a share, an X mention) that was
+ * waiting on this proposal follows the decision, as an interaction does (interactions.ts `settle`). The action record
+ * stays the authority on the decision; the invocation's state is what the asking surface reads. One still waiting on
+ * another proposal stays `needs_approval`. A decline ends the request as `failed`, code DECLINED, with nothing changed.
+ */
+export async function followDecision(ctx: MutationCtx, proposal: { id: string; conversationId?: string; summary: string }, decision: "approved" | "rejected" | "failed", detail: string) {
+  if (!proposal.conversationId) return;
+  const owner = ops.me(ctx);
+  const waiting = (await ctx.db.find(invocations, { owner, conversationId: proposal.conversationId }))
+    .filter((inv: any) => inv.state === "needs_approval" && inv.work?.actionIds?.includes(proposal.id));
+  for (const inv of waiting as any[]) {
+    const others = (inv.work.actionIds as string[]).filter((id) => id !== proposal.id);
+    if ((await Promise.all(others.map((id) => ctx.db.get(actions, id)))).some((a) => a?.status === "proposed")) continue;
+    const text = decision === "approved"
+      ? `Approved in Anywhere Aide and done: ${detail}.`
+      : decision === "rejected" ? `Declined in Anywhere Aide: ${proposal.summary}. Nothing was changed.` : `Approved, but it couldn't be done: ${detail}. Nothing was changed.`;
+    await moveInvocation(ctx, inv, decision === "approved" ? "completed" : "failed", text,
+      decision === "approved" ? {} : { error: { code: decision === "rejected" ? "DECLINED" : "NOT_FOUND", message: text.slice(0, 1000) } });
+  }
+}
+
+/**
  * Called by research when a run an invocation started ends, stops or is resumed: the invocation follows
  * the run. Runs as the run's owner (the step's job, or the person).
  */

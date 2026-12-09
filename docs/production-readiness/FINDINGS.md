@@ -220,6 +220,30 @@ Status of each finding is kept current at the end of the file.
   (DATA-DURABILITY.md §7).
 - **Acceptance:** a restored host, from the off-host copy, passes `test-durability.sh`'s checks.
 
+## F-22 · High · A shared request stayed "needs your approval" after the person decided on another surface
+
+- **Where:**
+  - `feltkit/actions.ts`: `approve` and `reject` moved the linked *interaction* (`interactions.settle`), but not a
+    linked *invocation*.
+  - An iOS share, a Chrome summon or an X mention that proposed a change waited in `invocations` with
+    `work.actionIds`.
+- **Verify (Run):** `tests/work-model.test.ts`, "cross-surface approval": share "Delete the task old draft" from the
+  phone, then approve on the web with the digest.
+- **Expected:** the phone's record (`invocationstate:get`) says done.
+- **Observed before the fix:** the task was deleted, but the invocation stayed `needs_approval`, saying "It needs your
+  approval in Anywhere Aide". The same happened after a decline.
+- **Impact:** the phone and the X surface showed work as waiting on the person after it was done or declined. This is
+  the cross-surface identity failure WORK-MODEL.md is about.
+- **Remediation (done):** `invocationstate.followDecision`, called by `approve` and `reject` in the same transaction,
+  moves each invocation waiting on that proposal:
+  - `completed` once nothing else waits;
+  - `failed` with `DECLINED` on a decline;
+  - `failed` with `NOT_FOUND` when the target vanished.
+  `actions` stays the authority; the invocation is its projection (WORK-MODEL.md §5).
+- **Acceptance:** both cross-surface tests pass, and they fail with the call removed (mutation check). Full suite
+  187/187 + 2 todo.
+- **Not done:** posting the decision back to X.
+
 ## Status
 
 | Finding | Status | Evidence |
@@ -231,6 +255,7 @@ Status of each finding is kept current at the end of the file.
 | F-16 | Accepted; Anthropic path passes | needs a CI secret to run on every change |
 | F-03 – F-07, F-09, F-10 | Open | [REMEDIATION-PLAN.md](REMEDIATION-PLAN.md) slices 4–10 |
 | F-05 | **Withdrawn** (state is on the volume) | `deploy/hetzner/test-durability.sh` 21/21; production host itself unverified |
+| F-22 | **Fixed** (W1) | `tests/work-model.test.ts`; WORK-MODEL.md |
 | F-19, F-20, F-21 | Open | [DATA-DURABILITY.md](DATA-DURABILITY.md) §5, §7 |
 | F-13, F-14 | Open | hygiene |
 | F-17 | Accepted | — |
