@@ -90,19 +90,26 @@ Status of each finding is kept current at the end of the file.
 - **Where:** BASELINE §2 and §5.
 - **Impact:** no customer-owned or user-owned compute; work stops when the one process stops (it resumes on restart,
   as jobs are durable).
-- **Remediation:** after F-01, declare `execution` with a `managed` environment and at least one `RemoteEnvironment`,
-  move one consequential job (research steps are the natural first: long, network-bound, idempotent per step) to
-  `ctx.invocations.submit({ placement })`, and run a `createRemoteWorker` in a second process.
-- **Acceptance:** an automated test in this repository: a worker process claims research work, completes it, and a
-  killed worker's lease is reclaimed with `previous` outcomes; restricted work is `UNPLACEABLE` with no live worker.
+- **Remediation:**
+  - **Corrected 2026-12-09.** The original plan was to declare a `RemoteEnvironment` in the app. That is not possible
+    on 0.6.0, and building it now would rest on unreleased API:
+    - the class is not exported (`ERR_PACKAGE_PATH_NOT_EXPORTED`, Run);
+    - environments and the policy can be set only on the runtime object, per process;
+    - nothing under `feltkit start` registers them.
+  - Design and upstream requests are in [EXECUTION-PLACEMENT.md](EXECUTION-PLACEMENT.md) (U1–U3). After U1:
+    research steps on a remote worker (scenario S1), with S3/S4 drills.
+- **Acceptance:** scenarios S1, S3, S4 and S8 (EXECUTION-PLACEMENT.md §6), on two machines.
 
 ## F-07 · Medium · The eve agent keeps a second record of work and fixes its own model
 
 - **Where:** `agent/README.md` (FeltDB `AgentTask`, eve SQLite world, idempotency store; `anthropic(...)` model).
 - **Impact:** agent work has a record PersonalOS does not own; inference for the agent is not placeable.
-- **Remediation:** adopt FeltKit project agents (`app.agent(name, { project })`, `feltkitControl()`) once
-  `@appport/eve-world-feltdb` is published and EVE-COMPOSITION leaves Phase 0 (it says "nothing here is implemented
-  yet"). Until then, move the model to eve's dynamic model or a Resolver reference.
+- **Remediation:**
+  - **Corrected 2026-12-09.** FeltKit 0.6.0 implements composed eve agents (`feltkit({ eve })`, `dist/server/eve.js`;
+    sessions in FeltDB through `@appport/eve-world-feltdb`, 0.2.0 on npm). Its EVE-COMPOSITION.md still says
+    "Phase 0" (EXECUTION-PLACEMENT.md U8).
+  - It requires `eve >=2.0.0`, and the agent is on 1.0.2. First upgrade the agent to eve 2.x, then compose it.
+  - Until then, move the model to eve's dynamic model or a Resolver reference.
 - **Acceptance:** agent work is a FeltKit agent task with control and evidence; one store.
 
 ## F-08 · High · The agent is not in CI
