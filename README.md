@@ -168,8 +168,16 @@ e2e/                  real-browser acceptance: web app, extension, real models
 
 ## Test
 
+Node 26 (`.nvmrc`; FeltKit requires it). The tests start the real Resolver and AuthBoundry servers, installed apart
+from the app; without them 79 tests fail with `MODULE_NOT_FOUND`:
+
+```bash
+npm ci --prefix tests/resolver && npm ci --prefix tests/authboundry
+```
+
 ```bash
 npm test            # the app on the real runtime: workflows, isolation, restarts, model turns
+ANTHROPIC_API_KEY=… npm test   # also the real-model acceptance conversation (or AI_GATEWAY_API_KEY / OPENAI_API_KEY)
 npm run typecheck
 npm run measure     # what the app is made of (feltkit measure); measure.json keeps it
 ```

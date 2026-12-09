@@ -2,8 +2,8 @@
   "schema": "feltkit.measure/1",
   "app": {
     "name": "personalos",
-    "feltkit": "0.3.33",
-    "installed": "0.3.33"
+    "feltkit": "0.6.0",
+    "installed": "0.6.0"
   },
   "method": {
     "files": "git ls-files (tracked, and untracked files that are not ignored); node_modules, dist, .feltkit and .git are never counted",
@@ -30,28 +30,28 @@
   },
   "totals": {
     "domain": {
-      "files": 45,
-      "lines": 6710
+      "files": 51,
+      "lines": 7422
     },
     "experience": {
       "files": 33,
-      "lines": 2641
+      "lines": 2711
     },
     "infrastructure": {
-      "files": 18,
-      "lines": 2877
+      "files": 21,
+      "lines": 3013
     },
     "generated": {
       "files": 2,
-      "lines": 34
+      "lines": 39
     },
     "configuration": {
-      "files": 12,
-      "lines": 382
+      "files": 13,
+      "lines": 399
     },
     "tests": {
-      "files": 61,
-      "lines": 13169
+      "files": 64,
+      "lines": 13585
     },
     "third-party": {
       "files": 0,
@@ -62,8 +62,8 @@
       "lines": 0
     },
     "excluded": {
-      "files": 54,
-      "lines": 12308
+      "files": 59,
+      "lines": 12446
     },
     "unclassified": {
       "files": 12,
@@ -71,17 +71,17 @@
     }
   },
   "authored": {
-    "files": 108,
-    "lines": 12610
+    "files": 118,
+    "lines": 13545
   },
   "definitions": {
     "app": {
-      "action": 11,
+      "action": 20,
       "agent": 2,
-      "collection": 18,
-      "integration": 6,
-      "mutation": 71,
-      "query": 28
+      "collection": 20,
+      "integration": 8,
+      "mutation": 77,
+      "query": 30
     },
     "collections": [
       "documents",
@@ -91,6 +91,8 @@
       "tasks",
       "projects",
       "actions",
+      "outbox",
+      "pageReads",
       "settings",
       "identityLinks",
       "agentwork",
@@ -107,38 +109,43 @@
   "consumption": [
     {
       "api": "@feltdb/feltkit s",
-      "callSites": 1640,
-      "files": 29
+      "callSites": 1772,
+      "files": 34
     },
     {
       "api": "ctx.db",
-      "callSites": 298,
-      "files": 25
+      "callSites": 307,
+      "files": 27
     },
     {
       "api": "@feltdb/feltkit fail",
-      "callSites": 84,
-      "files": 18
+      "callSites": 89,
+      "files": 22
     },
     {
       "api": "@feltdb/feltkit/testing TestApp",
-      "callSites": 60,
-      "files": 19
-    },
-    {
-      "api": "@feltdb/feltkit/testing createTestApp",
-      "callSites": 55,
+      "callSites": 64,
       "files": 21
     },
     {
+      "api": "@feltdb/feltkit/testing createTestApp",
+      "callSites": 62,
+      "files": 23
+    },
+    {
       "api": "@feltdb/feltkit feltkit",
-      "callSites": 51,
+      "callSites": 57,
       "files": 1
     },
     {
       "api": "@feltdb/feltkit MutationCtx",
-      "callSites": 50,
-      "files": 10
+      "callSites": 51,
+      "files": 11
+    },
+    {
+      "api": "ctx.runMutation",
+      "callSites": 43,
+      "files": 6
     },
     {
       "api": "@feltdb/feltkit/react useMutation",
@@ -146,13 +153,13 @@
       "files": 5
     },
     {
-      "api": "ctx.runMutation",
-      "callSites": 36,
-      "files": 4
+      "api": "ctx.auth",
+      "callSites": 32,
+      "files": 12
     },
     {
       "api": "@feltdb/feltkit/react useQuery",
-      "callSites": 25,
+      "callSites": 26,
       "files": 5
     },
     {
@@ -161,19 +168,19 @@
       "files": 4
     },
     {
-      "api": "ctx.auth",
+      "api": "ctx.integrations",
       "callSites": 21,
-      "files": 11
+      "files": 10
     },
     {
       "api": "ctx.authority",
-      "callSites": 19,
-      "files": 7
+      "callSites": 20,
+      "files": 8
     },
     {
       "api": "@feltdb/feltkit ActionCtx",
-      "callSites": 14,
-      "files": 3
+      "callSites": 18,
+      "files": 6
     },
     {
       "api": "@feltdb/feltkit/client ref",
@@ -181,19 +188,14 @@
       "files": 1
     },
     {
+      "api": "ctx.afterCommit.jobs",
+      "callSites": 11,
+      "files": 8
+    },
+    {
       "api": "@feltdb/feltkit/react useFeltKit",
       "callSites": 10,
       "files": 6
-    },
-    {
-      "api": "ctx.afterCommit.jobs",
-      "callSites": 10,
-      "files": 7
-    },
-    {
-      "api": "ctx.integrations",
-      "callSites": 10,
-      "files": 4
     },
     {
       "api": "ctx.model",
@@ -206,14 +208,19 @@
       "files": 4
     },
     {
+      "api": "@feltdb/feltkit/react useAction",
+      "callSites": 7,
+      "files": 2
+    },
+    {
       "api": "@feltdb/feltkit/server startServer",
       "callSites": 6,
       "files": 5
     },
     {
       "api": "ctx.afterCommit.notifications",
-      "callSites": 5,
-      "files": 4
+      "callSites": 6,
+      "files": 5
     },
     {
       "api": "@feltdb/feltkit/client createClient",
@@ -237,11 +244,6 @@
     },
     {
       "api": "@feltdb/feltkit FeltKitError",
-      "callSites": 3,
-      "files": 2
-    },
-    {
-      "api": "@feltdb/feltkit/react useAction",
       "callSites": 3,
       "files": 2
     },
@@ -281,6 +283,11 @@
       "files": 1
     },
     {
+      "api": "ctx.signal",
+      "callSites": 2,
+      "files": 2
+    },
+    {
       "api": "@feltdb/feltkit GenerationMessage",
       "callSites": 1,
       "files": 1
@@ -309,11 +316,6 @@
       "api": "@feltdb/feltkit/react useQueryState",
       "callSites": 1,
       "files": 1
-    },
-    {
-      "api": "ctx.signal",
-      "callSites": 1,
-      "files": 1
     }
   ],
   "findings": [
@@ -321,7 +323,7 @@
       "id": "audit-trail",
       "title": "App-built business audit trail",
       "file": "feltkit/app.ts",
-      "line": 504,
+      "line": 592,
       "evidence": "export const actions = app.collection(",
       "platform": "app.auditTrail (events written in the change's transaction, ordered per subject by a FeltDB sequence)",
       "acknowledged": "the actions collection is the assistant's proposal and approval log (status, approval, evidence), not a business audit trail; FeltKit's agent proposals cover the model's part"
@@ -359,6 +361,12 @@
       "ok": true,
       "detail": "1 acknowledged finding(s), each still present",
       "fix": "Remove the resolved entries from \"acknowledged\" in feltkit.measure.json."
+    },
+    {
+      "name": "app-built infrastructure has an owner",
+      "ok": true,
+      "detail": "every platform-gap finding is in a file declared infrastructure, or acknowledged",
+      "fix": "Declare each file { \"path\", \"class\": \"infrastructure\", \"reason\" } in feltkit.measure.json, or acknowledge the finding with why it belongs where it is."
     }
   ],
   "files": [
@@ -372,7 +380,7 @@
       "path": ".github/workflows/ci.yml",
       "class": "configuration",
       "basis": "configuration file",
-      "lines": 66
+      "lines": 77
     },
     {
       "path": ".github/workflows/ios.yml",
@@ -386,6 +394,12 @@
       "basis": "configuration file",
       "lines": 0,
       "scaffold": "modified"
+    },
+    {
+      "path": ".nvmrc",
+      "class": "configuration",
+      "basis": "configuration file",
+      "lines": 0
     },
     {
       "path": "LICENSE",
@@ -578,7 +592,7 @@
       "path": "agent/test/personalos-host.mjs",
       "class": "tests",
       "basis": "declared: the agent's suites and their process harnesses (real eve, FeltDB, AppPort, AuthBoundry, Resolver, and PersonalOS itself)",
-      "lines": 180
+      "lines": 184
     },
     {
       "path": "agent/test/personalos.test.mjs",
@@ -743,6 +757,12 @@
       "lines": 0
     },
     {
+      "path": "docs/WEB.md",
+      "class": "excluded",
+      "basis": "documentation",
+      "lines": 0
+    },
+    {
       "path": "docs/WHAT-FELTKIT-GIVES-YOU.md",
       "class": "excluded",
       "basis": "documentation",
@@ -861,6 +881,30 @@
       "class": "excluded",
       "basis": "documentation",
       "lines": 161
+    },
+    {
+      "path": "docs/production-readiness/BASELINE.md",
+      "class": "excluded",
+      "basis": "documentation",
+      "lines": 0
+    },
+    {
+      "path": "docs/production-readiness/DEPENDENCY-DELTA.md",
+      "class": "excluded",
+      "basis": "documentation",
+      "lines": 0
+    },
+    {
+      "path": "docs/production-readiness/FINDINGS.md",
+      "class": "excluded",
+      "basis": "documentation",
+      "lines": 0
+    },
+    {
+      "path": "docs/production-readiness/REMEDIATION-PLAN.md",
+      "class": "excluded",
+      "basis": "documentation",
+      "lines": 0
     },
     {
       "path": "docs/screenshots/chat-approved.png",
@@ -1142,8 +1186,14 @@
       "path": "feltkit/_generated/api.ts",
       "class": "generated",
       "basis": "codegen (matches regeneration)",
-      "lines": 29,
+      "lines": 34,
       "scaffold": "modified"
+    },
+    {
+      "path": "feltkit/_google.ts",
+      "class": "domain",
+      "basis": "path: feltkit/ (server functions)",
+      "lines": 117
     },
     {
       "path": "feltkit/_interaction.ts",
@@ -1173,7 +1223,7 @@
       "path": "feltkit/_pages.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
-      "lines": 150
+      "lines": 153
     },
     {
       "path": "feltkit/_research.ts",
@@ -1233,7 +1283,7 @@
       "path": "feltkit/app.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
-      "lines": 698,
+      "lines": 803,
       "scaffold": "modified"
     },
     {
@@ -1249,10 +1299,22 @@
       "lines": 40
     },
     {
+      "path": "feltkit/calendar.ts",
+      "class": "domain",
+      "basis": "path: feltkit/ (server functions)",
+      "lines": 59
+    },
+    {
       "path": "feltkit/checkins.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
       "lines": 64
+    },
+    {
+      "path": "feltkit/connections.ts",
+      "class": "domain",
+      "basis": "path: feltkit/ (server functions)",
+      "lines": 97
     },
     {
       "path": "feltkit/continuity.ts",
@@ -1270,13 +1332,19 @@
       "path": "feltkit/delegation.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
-      "lines": 85
+      "lines": 93
     },
     {
       "path": "feltkit/documents.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
       "lines": 79
+    },
+    {
+      "path": "feltkit/email.ts",
+      "class": "domain",
+      "basis": "path: feltkit/ (server functions)",
+      "lines": 39
     },
     {
       "path": "feltkit/inbox.ts",
@@ -1316,6 +1384,12 @@
       "lines": 53
     },
     {
+      "path": "feltkit/outbox.ts",
+      "class": "domain",
+      "basis": "path: feltkit/ (server functions)",
+      "lines": 93
+    },
+    {
       "path": "feltkit/projects.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
@@ -1332,7 +1406,7 @@
       "path": "feltkit/research.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
-      "lines": 522
+      "lines": 520
     },
     {
       "path": "feltkit/researchstate.ts",
@@ -1357,13 +1431,19 @@
       "path": "feltkit/turn.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
-      "lines": 204
+      "lines": 308
     },
     {
       "path": "feltkit/turnstate.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
       "lines": 62
+    },
+    {
+      "path": "feltkit/web.ts",
+      "class": "domain",
+      "basis": "path: feltkit/ (server functions)",
+      "lines": 89
     },
     {
       "path": "feltkit/weekly.ts",
@@ -1466,13 +1546,13 @@
       "path": "package-lock.json",
       "class": "excluded",
       "basis": "lockfile",
-      "lines": 3978
+      "lines": 4116
     },
     {
       "path": "package.json",
       "class": "configuration",
       "basis": "configuration file",
-      "lines": 44,
+      "lines": 50,
       "scaffold": "modified"
     },
     {
@@ -1508,6 +1588,24 @@
       "basis": "path: public/ (UI)",
       "lines": 4,
       "scaffold": "modified"
+    },
+    {
+      "path": "scripts/check-single-copy.mjs",
+      "class": "infrastructure",
+      "basis": "path: scripts/ (app tooling)",
+      "lines": 29
+    },
+    {
+      "path": "scripts/demo-artifact.mjs",
+      "class": "infrastructure",
+      "basis": "path: scripts/ (app tooling)",
+      "lines": 78
+    },
+    {
+      "path": "scripts/demo-server.mjs",
+      "class": "infrastructure",
+      "basis": "path: scripts/ (app tooling)",
+      "lines": 29
     },
     {
       "path": "scripts/measure-doc.mjs",
@@ -1563,13 +1661,13 @@
       "path": "src/screens.tsx",
       "class": "experience",
       "basis": "path: src/ (UI)",
-      "lines": 690
+      "lines": 758
     },
     {
       "path": "src/styles.css",
       "class": "experience",
       "basis": "path: src/ (UI)",
-      "lines": 182,
+      "lines": 184,
       "scaffold": "modified"
     },
     {
@@ -1652,6 +1750,12 @@
       "lines": 192
     },
     {
+      "path": "tests/connections.test.ts",
+      "class": "tests",
+      "basis": "path: tests",
+      "lines": 198
+    },
+    {
       "path": "tests/continuity-authboundry-real.test.ts",
       "class": "tests",
       "basis": "path: tests",
@@ -1686,6 +1790,12 @@
       "class": "tests",
       "basis": "path: tests",
       "lines": 188
+    },
+    {
+      "path": "tests/fixtures/google-api.ts",
+      "class": "tests",
+      "basis": "path: tests",
+      "lines": 116
     },
     {
       "path": "tests/fixtures/streaming-model.ts",
@@ -1739,7 +1849,7 @@
       "path": "tests/real-provider.test.ts",
       "class": "tests",
       "basis": "path: tests",
-      "lines": 49
+      "lines": 51
     },
     {
       "path": "tests/research-model.test.ts",
@@ -1770,6 +1880,12 @@
       "class": "tests",
       "basis": "path: tests",
       "lines": 186
+    },
+    {
+      "path": "tests/web-read.test.ts",
+      "class": "tests",
+      "basis": "path: tests",
+      "lines": 96
     },
     {
       "path": "tests/x-authboundry-real.test.ts",

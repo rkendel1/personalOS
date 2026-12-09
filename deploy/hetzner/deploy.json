@@ -12,7 +12,7 @@
       ],
       "context": ".feltkit/deploy",
       "dockerfile": "Dockerfile",
-      "expectFrom": "node:22-slim",
+      "expectFrom": "node:26-slim",
       "afterFrom": "RUN apt-get update && apt-get install -y --no-install-recommends libssl3 ca-certificates && rm -rf /var/lib/apt/lists/*",
       "check": ["sh", "-c", "ls /usr/lib/x86_64-linux-gnu/libssl.so.3"],
       "health": "https://anywhereaide.com/_feltkit/health"

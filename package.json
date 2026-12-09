@@ -5,6 +5,9 @@
   "description": "A personal assistant on FeltKit: durable conversations, memory, tasks, reminders, daily briefing and an auditable action log.",
   "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "dev": "feltkit dev",
     "build": "feltkit build",
@@ -26,12 +29,12 @@
   },
   "dependencies": {
     "@appport/hetzner-deploy": "^0.1.0",
-    "@appport/resolver-client": "0.3.0",
+    "@appport/resolver-client": "0.3.2",
     "@authboundry/local": "0.1.1",
-    "@feltdb/feltkit": "0.3.34",
-    "@stack-ui/core": "0.9.0",
-    "@stack-ui/react": "0.9.0",
-    "@stack-ui/tokens": "0.9.0",
+    "@feltdb/feltkit": "0.6.0",
+    "@stack-ui/core": "0.11.0",
+    "@stack-ui/react": "0.11.0",
+    "@stack-ui/tokens": "0.11.0",
     "react": "19.2.0",
     "react-dom": "19.2.0"
   },

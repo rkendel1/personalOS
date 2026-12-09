@@ -167,6 +167,13 @@ Status of each finding is kept current at the end of the file.
 - **Remediation:** a funded key as a CI secret (`ANTHROPIC_API_KEY`, `APPPORT_AGENT_E2E_ANTHROPIC_API_KEY`) so these
   run on every change instead of only by hand. Owner: repository admin (secrets).
 
+## F-18 · Low · The committed measure report was stale at the baseline, and CI did not notice
+
+- **Verify (Run):** `measure.json` at `112b1ba` recorded FeltKit 0.3.33 and 108 authored files; the code had 118.
+  `feltkit measure --check` on 0.3.34 passed anyway; on 0.6.0 it fails "measure.json is out of date".
+- **Remediation:** regenerated with the upgrade (`feltkit measure --write`, `npm run measure:doc`); 0.6.0's stricter
+  check keeps it current from now on.
+
 ## F-17 · Accepted (documented) · Streamed replies are not resumed after a reconnect; Chrome only; sessions not refreshed
 
 - `docs/LIMITATIONS.md`. Kept.
