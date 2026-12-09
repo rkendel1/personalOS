@@ -93,9 +93,23 @@ export const app = feltkit({
     // An agent outside Anywhere Aide (docs/AGENTS.md): its session holds nothing of its own; it acts only for a
     // person, under that person's grants to it (FeltKit's delegated /appport).
     agent: [],
+    // The `readiness` runtime component (readiness/component.ts): asks whether the authority answers. Nothing else.
+    readiness: ["readiness.probe"],
     admin: ["intelligence.*", "credential.*", "configuration.*", "jobs.*", "schedules.*", "webhooks.*", "feltkit.operations.*", "feltkit.authority.agents"],
   },
   auth: { accounts: { roles: ["owner"] } },
+  // Deployment readiness (F-20): the application is ready only while its authority answers, which also proves the
+  // credential vault opened with its key (readiness/component.ts). Joins /_feltkit/health, the deploy's health check.
+  components: {
+    readiness: {
+      entry: "readiness/component.ts",
+      routes: ["/readiness/"],
+      required: true,
+      principal: { id: "component:readiness", roles: ["readiness"], displayName: "Readiness check" },
+      network: "none",
+      description: "Ready only while the authority (and so the credential vault) works.",
+    },
+  },
   dev: {
     users: [
       { id: "ada", name: "Ada Lovelace", roles: ["owner", "admin"] },

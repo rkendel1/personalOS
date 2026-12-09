@@ -30,28 +30,28 @@
   },
   "totals": {
     "domain": {
-      "files": 51,
-      "lines": 7443
+      "files": 52,
+      "lines": 7484
     },
     "experience": {
       "files": 33,
       "lines": 2712
     },
     "infrastructure": {
-      "files": 21,
-      "lines": 3013
+      "files": 22,
+      "lines": 3261
     },
     "generated": {
       "files": 2,
-      "lines": 39
+      "lines": 40
     },
     "configuration": {
       "files": 13,
-      "lines": 399
+      "lines": 400
     },
     "tests": {
-      "files": 65,
-      "lines": 13628
+      "files": 66,
+      "lines": 13739
     },
     "third-party": {
       "files": 0,
@@ -62,21 +62,21 @@
       "lines": 0
     },
     "excluded": {
-      "files": 59,
-      "lines": 12446
+      "files": 63,
+      "lines": 12465
     },
     "unclassified": {
-      "files": 12,
-      "lines": 0
+      "files": 13,
+      "lines": 49
     }
   },
   "authored": {
-    "files": 118,
-    "lines": 13567
+    "files": 120,
+    "lines": 13857
   },
   "definitions": {
     "app": {
-      "action": 20,
+      "action": 21,
       "agent": 2,
       "collection": 20,
       "integration": 8,
@@ -114,7 +114,7 @@
     },
     {
       "api": "ctx.db",
-      "callSites": 307,
+      "callSites": 309,
       "files": 27
     },
     {
@@ -123,13 +123,13 @@
       "files": 22
     },
     {
-      "api": "@feltdb/feltkit/testing TestApp",
-      "callSites": 65,
-      "files": 22
+      "api": "@feltdb/feltkit/testing createTestApp",
+      "callSites": 68,
+      "files": 24
     },
     {
-      "api": "@feltdb/feltkit/testing createTestApp",
-      "callSites": 63,
+      "api": "@feltdb/feltkit/testing TestApp",
+      "callSites": 67,
       "files": 23
     },
     {
@@ -139,7 +139,7 @@
     },
     {
       "api": "@feltdb/feltkit MutationCtx",
-      "callSites": 51,
+      "callSites": 52,
       "files": 11
     },
     {
@@ -163,6 +163,11 @@
       "files": 5
     },
     {
+      "api": "ctx.authority",
+      "callSites": 22,
+      "files": 9
+    },
+    {
       "api": "ctx.agent",
       "callSites": 21,
       "files": 4
@@ -171,11 +176,6 @@
       "api": "ctx.integrations",
       "callSites": 21,
       "files": 10
-    },
-    {
-      "api": "ctx.authority",
-      "callSites": 20,
-      "files": 8
     },
     {
       "api": "@feltdb/feltkit ActionCtx",
@@ -323,7 +323,7 @@
       "id": "audit-trail",
       "title": "App-built business audit trail",
       "file": "feltkit/app.ts",
-      "line": 592,
+      "line": 606,
       "evidence": "export const actions = app.collection(",
       "platform": "app.auditTrail (events written in the change's transaction, ordered per subject by a FeltDB sequence)",
       "acknowledged": "the actions collection is the assistant's proposal and approval log (status, approval, evidence), not a business audit trail; FeltKit's agent proposals cover the model's part"
@@ -352,8 +352,8 @@
     },
     {
       "name": "every code file classified",
-      "ok": true,
-      "detail": "every file with code has a class",
+      "ok": false,
+      "detail": "1 code file(s) match no rule: readiness/component.ts",
       "fix": "Declare them in feltkit.measure.json with a class and a reason."
     },
     {
@@ -667,6 +667,12 @@
       "lines": 21
     },
     {
+      "path": "deploy/hetzner/test-durability.sh",
+      "class": "infrastructure",
+      "basis": "path: deploy/ (app tooling)",
+      "lines": 248
+    },
+    {
       "path": "docs/AGENT-CAPABILITY-ROADMAP.md",
       "class": "excluded",
       "basis": "documentation",
@@ -889,7 +895,19 @@
       "lines": 0
     },
     {
+      "path": "docs/production-readiness/DATA-DURABILITY.md",
+      "class": "excluded",
+      "basis": "documentation",
+      "lines": 0
+    },
+    {
       "path": "docs/production-readiness/DEPENDENCY-DELTA.md",
+      "class": "excluded",
+      "basis": "documentation",
+      "lines": 0
+    },
+    {
+      "path": "docs/production-readiness/EXECUTION-PLACEMENT.md",
       "class": "excluded",
       "basis": "documentation",
       "lines": 0
@@ -905,6 +923,18 @@
       "class": "excluded",
       "basis": "documentation",
       "lines": 0
+    },
+    {
+      "path": "docs/production-readiness/WORK-MODEL.md",
+      "class": "excluded",
+      "basis": "documentation",
+      "lines": 0
+    },
+    {
+      "path": "docs/production-readiness/evidence/placement-spike.mjs",
+      "class": "excluded",
+      "basis": "documentation",
+      "lines": 19
     },
     {
       "path": "docs/screenshots/chat-approved.png",
@@ -1186,7 +1216,7 @@
       "path": "feltkit/_generated/api.ts",
       "class": "generated",
       "basis": "codegen (matches regeneration)",
-      "lines": 34,
+      "lines": 35,
       "scaffold": "modified"
     },
     {
@@ -1265,7 +1295,7 @@
       "path": "feltkit/actions.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
-      "lines": 54
+      "lines": 58
     },
     {
       "path": "feltkit/agentwork.ts",
@@ -1283,7 +1313,7 @@
       "path": "feltkit/app.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
-      "lines": 804,
+      "lines": 815,
       "scaffold": "modified"
     },
     {
@@ -1369,7 +1399,7 @@
       "path": "feltkit/invocationstate.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
-      "lines": 188
+      "lines": 203
     },
     {
       "path": "feltkit/links.ts",
@@ -1395,6 +1425,12 @@
       "basis": "path: feltkit/ (server functions)",
       "lines": 29,
       "scaffold": "modified"
+    },
+    {
+      "path": "feltkit/readiness.ts",
+      "class": "domain",
+      "basis": "path: feltkit/ (server functions)",
+      "lines": 11
     },
     {
       "path": "feltkit/reminders.ts",
@@ -1588,6 +1624,12 @@
       "basis": "path: public/ (UI)",
       "lines": 4,
       "scaffold": "modified"
+    },
+    {
+      "path": "readiness/component.ts",
+      "class": "unclassified",
+      "basis": "no rule",
+      "lines": 49
     },
     {
       "path": "scripts/check-single-copy.mjs",
@@ -1894,6 +1936,12 @@
       "lines": 96
     },
     {
+      "path": "tests/work-model.test.ts",
+      "class": "tests",
+      "basis": "path: tests",
+      "lines": 111
+    },
+    {
       "path": "tests/x-authboundry-real.test.ts",
       "class": "tests",
       "basis": "path: tests",
@@ -1909,7 +1957,7 @@
       "path": "tsconfig.json",
       "class": "configuration",
       "basis": "configuration file",
-      "lines": 31,
+      "lines": 32,
       "scaffold": "modified"
     },
     {

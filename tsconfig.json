@@ -22,6 +22,7 @@
   },
   "include": [
     "src",
+    "readiness",
     "feltkit",
     "tests",
     "extension/src",
