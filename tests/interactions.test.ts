@@ -10,6 +10,7 @@ import { createTestApp, type TestApp } from "@feltdb/feltkit/testing";
 import { api } from "../feltkit/_generated/api.js";
 import { CONTRACT } from "../feltkit/_interaction.js";
 import { startAuthority, startResolver, type TestAuthority, type TestResolver } from "./fixtures/anywhere.js";
+import { digestFor } from "./fixtures/approve.js";
 
 let resolver: TestResolver;
 let authority: TestAuthority;
@@ -328,9 +329,9 @@ test("approval: a destructive request waits for the owner in Anywhere Aide; appr
   assert.doesNotMatch(r.reply, /4471/, "the shared reply does not reveal the private task title");
   assert.equal((await t.as("ada").query(api.tasks.list, {})).length, 2, "nothing deleted before approval");
   // The bridge cannot approve.
-  await rejects(t.as(BRIDGE).mutation(api.actions.approve, { id: r.approval!.actionId }), "FORBIDDEN");
+  await rejects(t.as(BRIDGE).mutation(api.actions.approve, { id: r.approval!.actionId, digest: await digestFor(t, r.approval!.actionId) }), "FORBIDDEN");
   // The owner approves in Anywhere Aide (the existing approval workflow).
-  await t.as("ada").mutation(api.actions.approve, { id: r.approval!.actionId });
+  await t.as("ada").mutation(api.actions.approve, { id: r.approval!.actionId, digest: await digestFor(t, r.approval!.actionId) });
   const s = await t.as(BRIDGE).mutation(api.interactions.status, { key: r.key, afterSeq: r.updateSeq });
   assert.deepEqual([s.state, s.updates.map((u) => u.text)], ["completed", ["Approved in Anywhere Aide and done."]]);
   assert.deepEqual((await t.as("ada").query(api.tasks.list, {})).map((x) => x.title), ["Old draft"]);
@@ -355,7 +356,7 @@ test("cancellation by the requester declines the pending proposal; nobody else c
   const action = (await t.as("ada").query(api.actions.list, {})).find((a) => a.id === r.approval!.actionId)!;
   assert.equal(action.status, "rejected");
   assert.equal((await t.as("ada").query(api.tasks.list, {})).length, 1);
-  await rejects(t.as("ada").mutation(api.actions.approve, { id: action.id }), "FAILED_PRECONDITION");
+  await rejects(t.as("ada").mutation(api.actions.approve, { id: action.id, digest: await digestFor(t, action.id) }), "FAILED_PRECONDITION");
   // Cancelling again changes nothing.
   assert.deepEqual((await t.as(BRIDGE).mutation(api.interactions.cancel, { key: e.idempotencyKey, sourcePrincipalId: "ada" })).updates, []);
 }));
@@ -498,7 +499,7 @@ test("continuity: the interaction is one conversation in Anywhere Aide; continui
   // The proposal is in the conversation's messages, approvable there.
   const msgs = await t.as("ada").query(api.conversations.messagesOf, { conversationId: r.conversationId! });
   assert.ok(msgs.some((m) => m.actionIds?.includes(r.approval!.actionId)));
-  await t.as("ada").mutation(api.actions.approve, { id: r.approval!.actionId });
+  await t.as("ada").mutation(api.actions.approve, { id: r.approval!.actionId, digest: await digestFor(t, r.approval!.actionId) });
   const after = await t.as("ada").query(api.conversations.messagesOf, { conversationId: r.conversationId! });
   assert.match(after.at(-1)!.text, /Approved and done: Deleted task: Draft budget/);
   assert.deepEqual((await t.as("ada").query(api.tasks.list, {})).map((x) => x.title), ["Buy coffee"]);
@@ -693,16 +694,16 @@ test("approval: seeing the conversation is not authority; only the requester app
   const r = await deliverKeyed(t, "@personalos delete budget draft", { from: "ada" });
   assert.equal(r.state, "awaiting_approval");
   // Grace was in the conversation; the proposal does not exist for her.
-  await rejects(t.as("grace").mutation(api.actions.approve, { id: r.approval!.actionId }), "NOT_FOUND");
+  await rejects(t.as("grace").mutation(api.actions.approve, { id: r.approval!.actionId, digest: await digestFor(t, r.approval!.actionId) }), "NOT_FOUND");
   // The bridge cannot approve; the executor cannot approve.
-  await rejects(t.as(BRIDGE).mutation(api.actions.approve, { id: r.approval!.actionId }), "FORBIDDEN");
+  await rejects(t.as(BRIDGE).mutation(api.actions.approve, { id: r.approval!.actionId, digest: await digestFor(t, r.approval!.actionId) }), "FORBIDDEN");
   // The proposal is bound to the exact action and its input, and to the interaction that made it.
   const proposal = (await t.as("ada").query(api.actions.list, { status: "proposed" }))[0]!;
   assert.deepEqual([proposal.kind, proposal.input.title], ["task.delete", "Budget draft"]);
   const [i] = (await t.as("ada").query(api.interactions.list, {})).filter((x) => x.intent === "task.delete");
   assert.deepEqual(i!.actionIds, [proposal.id]);
   assert.equal(i!.authority!.capability, "personalos.tasks.delete");
-  await t.as("ada").mutation(api.actions.approve, { id: proposal.id });
+  await t.as("ada").mutation(api.actions.approve, { id: proposal.id, digest: await digestFor(t, proposal.id) });
   assert.equal((await t.as(BRIDGE).mutation(api.interactions.status, { key: r.key, afterSeq: 0 })).state, "completed");
 }));
 
@@ -718,7 +719,7 @@ test("events: an approval or cancellation emits interaction.updated naming the i
   process.env.FELTKIT_CREDENTIAL_SURFACE_SIGNING = "whsec_surface_signing_secret_0123456789";
   try {
     await (t.runtime as any).services.invoke("webhooks.register", { url: `http://127.0.0.1:${(receiver.address() as any).port}/hook`, events: ["interaction.updated"], signingCredentialRef: "credential-ref:surface-signing" }, operator);
-    await t.as("ada").mutation(api.actions.approve, { id: r.approval!.actionId });
+    await t.as("ada").mutation(api.actions.approve, { id: r.approval!.actionId, digest: await digestFor(t, r.approval!.actionId) });
     for (let k = 0; k < 40 && !emitted.length; k++) { await (t.runtime as any).runServices(); await new Promise((x) => setTimeout(x, 100)); }
     const event = emitted[0]!;
     const data = event.data ?? event.payload ?? event;

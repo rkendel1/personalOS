@@ -182,11 +182,14 @@ Status of each finding is kept current at the end of the file.
 
 ## Status
 
-| Finding | Status | Slice |
+| Finding | Status | Evidence |
 |---|---|---|
-| F-01 | Open | 1 |
-| F-02 | Open | 2 |
-| F-03 – F-10 | Open | see [REMEDIATION-PLAN.md](REMEDIATION-PLAN.md) |
-| F-11, F-12, F-15 | Open | 1 |
+| F-01 | **Fixed** (commit "Platform currency…") | 181/181 app tests on Node 26 / FeltKit 0.6.0 with real AuthBoundry and a real model; agent 161/161 |
+| F-02 | **Fixed** (commit "Approvals bind…") | New test "approval binds to the proposal shown…" (fails when the server check is removed); real-browser `e2e/ui.mjs` approval executed through the UI |
+| F-08 | **Fixed** (CI agent job) | Agent suite green locally on Node 26 against this branch |
+| F-11, F-12, F-15, F-18 | **Fixed** | see slice 1 commit |
+| F-16 | Accepted; Anthropic path passes | needs a CI secret to run on every change |
+| F-03 – F-07, F-09, F-10 | Open | [REMEDIATION-PLAN.md](REMEDIATION-PLAN.md) slices 4–10 |
+| F-05 | Open, needs host access | operator |
 | F-13, F-14 | Open | hygiene |
-| F-16, F-17 | Accepted | — |
+| F-17 | Accepted | — |

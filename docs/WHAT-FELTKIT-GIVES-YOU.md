@@ -16,16 +16,16 @@ Measured by `feltkit measure` (feltkit.measure/1). FeltKit 0.6.0 (installed 0.6.
 
 | Class | Files | Lines of code | Meaning |
 |---|--:|--:|---|
-| domain | 51 | 7422 | Server code that expresses the application: collections, rules, queries, mutations, actions (feltkit/). |
-| experience | 33 | 2711 | What people see and use: UI, styles, HTML, browser extension. |
+| domain | 51 | 7443 | Server code that expresses the application: collections, rules, queries, mutations, actions (feltkit/). |
+| experience | 33 | 2712 | What people see and use: UI, styles, HTML, browser extension. |
 | infrastructure | 21 | 3013 | Plumbing the application wrote for itself: scripts, servers, adapters, app-built audit or queues. |
 | generated | 2 | 39 | Written by a tool and unchanged: codegen output, or scaffolded files still identical to the template. |
 | configuration | 13 | 399 | Build, package, deployment and tool configuration. |
-| tests | 64 | 13585 | Tests, fixtures and acceptance scripts. |
+| tests | 65 | 13628 | Tests, fixtures and acceptance scripts. |
 | excluded | 59 | 12446 | Not code: documentation, images, fonts, lockfiles, licences. |
 | unclassified | 12 | 0 | No rule applies. Declare it in feltkit.measure.json. |
 
-**Authored by the application** (domain + experience + infrastructure + configuration): 13545 lines in 118 files. Tests: 13585 lines.
+**Authored by the application** (domain + experience + infrastructure + configuration): 13567 lines in 118 files. Tests: 13628 lines.
 
 **Provenance.** Scaffolded by create-feltkit 0.3.22 (tasks): 20 files, 4 unchanged, 15 changed, 1 removed. Generated API: matches regeneration.
 
@@ -35,12 +35,12 @@ Measured by `feltkit measure` (feltkit.measure/1). FeltKit 0.6.0 (installed 0.6.
 
 | API | Call sites | Files |
 |---|--:|--:|
-| `@feltdb/feltkit s` | 1772 | 34 |
+| `@feltdb/feltkit s` | 1775 | 34 |
 | `ctx.db` | 307 | 27 |
-| `@feltdb/feltkit fail` | 89 | 22 |
-| `@feltdb/feltkit/testing TestApp` | 64 | 21 |
-| `@feltdb/feltkit/testing createTestApp` | 62 | 23 |
-| `@feltdb/feltkit feltkit` | 57 | 1 |
+| `@feltdb/feltkit fail` | 90 | 22 |
+| `@feltdb/feltkit/testing TestApp` | 65 | 22 |
+| `@feltdb/feltkit/testing createTestApp` | 63 | 23 |
+| `@feltdb/feltkit feltkit` | 58 | 1 |
 | `@feltdb/feltkit MutationCtx` | 51 | 11 |
 | `ctx.runMutation` | 43 | 6 |
 | `@feltdb/feltkit/react useMutation` | 36 | 5 |

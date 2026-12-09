@@ -4,6 +4,7 @@
  * way. Each operation runs inside the calling mutation's transaction: the change, its read-back
  * verification, and its action record commit together or not at all.
  */
+import { createHash } from "node:crypto";
 import { fail } from "@feltdb/feltkit";
 import type { MutationCtx } from "@feltdb/feltkit";
 import { actions, documents, memories, messages, projects, tasks } from "./app.js";
@@ -59,6 +60,29 @@ export async function own<T extends { owner: string }>(ctx: { db: { get(c: any, 
 
 type Evidence = { collection: string; id: string; version: number; verified: boolean };
 
+/** JSON with object keys sorted at every depth, so equal values always serialize, and hash, the same. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+/**
+ * What a person approves: the operation and its exact input, as SHA-256 hex. Stored on a proposal when it is made
+ * and required by actions:approve, so an approval names what was shown and nothing else runs under it.
+ */
+export function proposalDigest(kind: string, input: Record<string, unknown>): string {
+  return createHash("sha256").update(canonical({ kind, input })).digest("hex");
+}
+
+/** A proposal's digest: the one stored with it, or for a record proposed before digests existed, computed now. */
+export function digestOf(action: { kind: string; input: Record<string, unknown>; digest?: string }): string {
+  return action.digest ?? proposalDigest(action.kind, action.input);
+}
+
 /** The delegation FeltKit verified for this call (an agent acting for the owner over /appport), or null. */
 interface Delegated { agent: string; agentAuthority: string; capability: string; decisionId: string; delegationId: string }
 export function delegationOf(ctx: { auth: object }): Delegated | null {
@@ -81,6 +105,7 @@ export async function record(
     status: entry.status,
     approval: entry.approval ?? "none",
     input: entry.input,
+    ...(entry.status === "proposed" ? { digest: proposalDigest(entry.kind, entry.input) } : {}),
     ...(entry.evidence ? { evidence: entry.evidence } : {}),
     ...(entry.error ? { error: entry.error } : {}),
     via: delegated ? "agent" : meta.via,

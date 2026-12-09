@@ -31,11 +31,11 @@
   "totals": {
     "domain": {
       "files": 51,
-      "lines": 7422
+      "lines": 7443
     },
     "experience": {
       "files": 33,
-      "lines": 2711
+      "lines": 2712
     },
     "infrastructure": {
       "files": 21,
@@ -50,8 +50,8 @@
       "lines": 399
     },
     "tests": {
-      "files": 64,
-      "lines": 13585
+      "files": 65,
+      "lines": 13628
     },
     "third-party": {
       "files": 0,
@@ -72,7 +72,7 @@
   },
   "authored": {
     "files": 118,
-    "lines": 13545
+    "lines": 13567
   },
   "definitions": {
     "app": {
@@ -109,7 +109,7 @@
   "consumption": [
     {
       "api": "@feltdb/feltkit s",
-      "callSites": 1772,
+      "callSites": 1775,
       "files": 34
     },
     {
@@ -119,22 +119,22 @@
     },
     {
       "api": "@feltdb/feltkit fail",
-      "callSites": 89,
+      "callSites": 90,
       "files": 22
     },
     {
       "api": "@feltdb/feltkit/testing TestApp",
-      "callSites": 64,
-      "files": 21
+      "callSites": 65,
+      "files": 22
     },
     {
       "api": "@feltdb/feltkit/testing createTestApp",
-      "callSites": 62,
+      "callSites": 63,
       "files": 23
     },
     {
       "api": "@feltdb/feltkit feltkit",
-      "callSites": 57,
+      "callSites": 58,
       "files": 1
     },
     {
@@ -1217,7 +1217,7 @@
       "path": "feltkit/_ops.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
-      "lines": 286
+      "lines": 302
     },
     {
       "path": "feltkit/_pages.ts",
@@ -1265,7 +1265,7 @@
       "path": "feltkit/actions.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
-      "lines": 50
+      "lines": 54
     },
     {
       "path": "feltkit/agentwork.ts",
@@ -1283,7 +1283,7 @@
       "path": "feltkit/app.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
-      "lines": 803,
+      "lines": 804,
       "scaffold": "modified"
     },
     {
@@ -1681,7 +1681,7 @@
       "path": "src/ui.tsx",
       "class": "experience",
       "basis": "path: src/ (UI)",
-      "lines": 127
+      "lines": 128
     },
     {
       "path": "tests/agent-delegation-real.test.ts",
@@ -1717,7 +1717,7 @@
       "path": "tests/assistant.test.ts",
       "class": "tests",
       "basis": "path: tests",
-      "lines": 290
+      "lines": 326
     },
     {
       "path": "tests/authboundry-real.test.ts",
@@ -1792,6 +1792,12 @@
       "lines": 188
     },
     {
+      "path": "tests/fixtures/approve.ts",
+      "class": "tests",
+      "basis": "path: tests",
+      "lines": 6
+    },
+    {
       "path": "tests/fixtures/google-api.ts",
       "class": "tests",
       "basis": "path: tests",
@@ -1819,7 +1825,7 @@
       "path": "tests/interactions.test.ts",
       "class": "tests",
       "basis": "path: tests",
-      "lines": 598
+      "lines": 599
     },
     {
       "path": "tests/interpret.test.ts",

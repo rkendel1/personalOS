@@ -117,6 +117,8 @@ export type Action = {
   summary: string;
   status: "proposed" | "succeeded" | "failed" | "rejected";
   approval: "none" | "required";
+  /** For a proposal: what approving it names (feltkit/actions.ts approve). */
+  digest?: string;
   via: string;
   evidence?: { collection: string; id: string; version: number; verified: boolean };
   error?: { code: string; message: string };

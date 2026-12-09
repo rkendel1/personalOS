@@ -9,9 +9,9 @@ when it is not this repository.
 | Slice | Findings | What | Acceptance | Owner | Status |
 |---|---|---|---|---|---|
 | **0** | — | Baseline, findings, dependency delta, this plan | These documents, evidence-labelled | PersonalOS | Done in this branch |
-| **1** | F-01, F-11, F-12, F-15 | FeltKit 0.3.34 → 0.6.0, stack-ui 0.11.0, resolver-client 0.3.2; CI and deploy on Node 26; test AuthBoundry 1.20.0; precise single-copy check; codegen, measure | Full suite with real AuthBoundry on Node 26; web and extension build | PersonalOS | In this branch (see the commit) |
-| **2** | F-02 | Digest-bound approval of PersonalOS's own proposals | Right digest runs once; another's or forged is refused and runs nothing; UI sends it | PersonalOS | In this branch (see the commit) |
-| 3 | F-08 | Agent job in CI on Node 26; then `@appport/eve` 1.0.2 → 2.0.0 as its own slice | Agent suite green in CI | PersonalOS | Next |
+| **1** | F-01, F-11, F-12, F-15 | FeltKit 0.3.34 → 0.6.0, stack-ui 0.11.0, resolver-client 0.3.2; CI and deploy on Node 26; test AuthBoundry 1.20.0; precise single-copy check; codegen, measure | Full suite with real AuthBoundry on Node 26; web and extension build | PersonalOS | **Done**: 181/181, agent 161/161, builds |
+| **2** | F-02 | Digest-bound approval of PersonalOS's own proposals | Right digest runs once; another's or forged is refused and runs nothing; UI sends it | PersonalOS | **Done**: 182/182, browser e2e |
+| 3 | F-08 | Agent job in CI on Node 26; then `@appport/eve` 1.0.2 → 2.0.0 as its own slice | Agent suite green in CI | PersonalOS | **CI job added**; eve 2.0.0 next |
 | 4 | F-10 | Application-wide quota plus per-function quotas on turn, research, web reads | `RATE_LIMITED` test; `feltkit readiness --env production` has no quota warning | PersonalOS | Next |
 | 5 | F-06 | **Placement as a capability**: `execution` with `managed` + one `RemoteEnvironment`; research steps submitted with placement; a `createRemoteWorker` process; record where each step ran in the research run's evidence | Worker-process test in this repo (claim, complete, killed worker reclaimed as `unknown`, `UNPLACEABLE` without a live worker) | PersonalOS | Planned |
 | 6 | F-03 | Summons on `ctx.invocations` (lifecycle, attempts, digest approval) with PersonalOS keeping the conversation and interpretation; data migration for existing records | iOS/Chrome contract tests unchanged; no PersonalOS lifecycle enum for summons | PersonalOS | Planned; needs slice 1 |

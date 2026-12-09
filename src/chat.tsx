@@ -263,7 +263,7 @@ export function Chat({ conversationId, onConversation, onError, name, compose }:
                       {a.status === "proposed" && (
                         <div className="row end">
                           <button className="secondary" onClick={() => void reject({ id }).catch(onError)}>Reject</button>
-                          <button className="danger" onClick={() => void approve({ id }).catch(onError)}>Approve</button>
+                          <button className="danger" disabled={!a.digest} onClick={() => a.digest && void approve({ id, digest: a.digest }).catch(onError)}>Approve</button>
                         </div>
                       )}
                     </div>
