@@ -201,66 +201,14 @@ export const identityLinker = app.integration("identitylinks", {
 });
 
 /**
- * The agent connected surfaces hand a linked person's requests to (feltkit/anywhere.ts): an eve AppPort
- * agent's durable work channel (`POST /work`, `GET /work/{workId}`). Anywhere Aide resolves who the sender
- * is (Resolver) and asserts that person with its own identity token (credential `agent-identity`, an
- * ES256 token the agent verifies with Anywhere Aide's public key); the agent then acts only under that
- * person's own AuthBoundry grants to it, through Anywhere Aide's delegated /appport. The agent never sees
- * Resolver, a key, or where the reply goes. Application code only (`expose: false`); the `anywhere`
- * agent alone holds `anywhere.agent`. Unset PERSONALOS_AGENT_URL: surfaces use Anywhere Aide's own assistant.
+ * The agent connected surfaces hand a linked person's requests to (feltkit/anywhere.ts) is an eve AppPort
+ * agent's durable work channel (PERSONALOS_AGENT_URL), called through feltkit/_agent.ts, not an
+ * integration: Anywhere Aide asserts the person it resolved with an identity token signed for each request
+ * and naming that person (ES256, PERSONALOS_AGENT_IDENTITY_KEY), which one static integration credential
+ * cannot do. The agent then acts only under that person's own AuthBoundry grants to it, through Anywhere
+ * Aide's delegated /appport, and never sees Resolver, a key, or where the reply goes. Only the `anywhere`
+ * agent (anywhere.agent) calls it. Unset PERSONALOS_AGENT_URL: surfaces use Anywhere Aide's own assistant.
  */
-export const connectedAgent = app.integration("agent", {
-  description: "The connected agent's durable work channel: hand it a linked person's surface request, and read what became of it.",
-  baseUrl: { env: "PERSONALOS_AGENT_URL" },
-  credential: "credential-ref:agent-identity",
-  timeoutMs: 15000,
-  expose: false,
-  operations: {
-    submit: {
-      method: "POST", path: "/work",
-      input: {
-        objective: s.string({ minLength: 1, maxLength: 4000 }),
-        onBehalfOf: s.string({ minLength: 1, maxLength: 100 }),
-        readOnly: s.boolean(),
-        surface: s.record(s.string({ maxLength: 500 })),
-        /** The same value as the Idempotency-Key header: what verification looks the work up by. */
-        key: s.string({ minLength: 1, maxLength: 300 }),
-      },
-      output: s.record(s.unknown()), effect: "consequential", access: "anywhere.agent", idempotencyHeader: "Idempotency-Key",
-      // A submission with no definite answer is settled by looking the work up, never by sending again.
-      verify: { operation: "lookup", input: { onBehalfOf: { $input: "onBehalfOf" }, key: { $input: "key" } }, expect: [{ at: "workId", exists: true }] },
-      description: "Hand the agent one request for the named person (who Anywhere Aide resolved). The same key returns the same work.",
-    },
-    lookup: {
-      method: "GET", path: "/submissions/{onBehalfOf}/{key}",
-      input: { onBehalfOf: s.string({ minLength: 1, maxLength: 100 }), key: s.string({ minLength: 1, maxLength: 300 }) },
-      output: s.record(s.unknown()), effect: "observation", access: "anywhere.agent",
-      // Verification runs its probe as an AppPort capability; anywhere.agent is held by no session, so
-      // every caller on /appport is still refused.
-      expose: true,
-      description: "The work the agent accepted from Anywhere Aide under this key, if any (404 if none).",
-    },
-    read: {
-      method: "GET", path: "/work/{workId}", input: { workId: s.string({ pattern: "^work_[a-f0-9]{8,64}$" }) },
-      output: s.record(s.unknown()), effect: "observation", access: "anywhere.agent",
-      description: "The agent's own record of one piece of work it accepted from Anywhere Aide.",
-    },
-    answer: {
-      method: "POST", path: "/work/{workId}/answers",
-      input: {
-        workId: s.string({ pattern: "^work_[a-f0-9]{8,64}$" }),
-        answers: s.array(s.object({ interactionId: s.string({ maxLength: 200 }), optionId: s.optional(s.string({ maxLength: 200 })), text: s.optional(s.string({ maxLength: 2000 })) })),
-      },
-      output: s.record(s.unknown()), effect: "consequential", access: "anywhere.agent",
-      description: "The person's answer to what the agent asks; it resumes the work that asked (409 if it no longer waits on it).",
-    },
-    cancel: {
-      method: "POST", path: "/work/{workId}/cancel", input: { workId: s.string({ pattern: "^work_[a-f0-9]{8,64}$" }) },
-      output: s.record(s.unknown()), effect: "consequential", access: "anywhere.agent",
-      description: "Stop the work for the person (409 if it already finished).",
-    },
-  },
-});
 
 /**
  * Web search, for research (feltkit/research.ts): the Brave Search API's web search

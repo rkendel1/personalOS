@@ -59,12 +59,12 @@ curl "$AGENT_URL/work/work_…" -H "authorization: Bearer $JWT"
 
 **Read-only work.** A body of `{ "objective": …, "readOnly": true }` is stored in the submission. That work runs only capabilities whose manifest declares `effect: "observation"`; any other or undeclared effect is refused with `READ_ONLY_WORK` before an operation is recorded or sent, on the first call, a retry or recovery alike. The model cannot set or clear it.
 
-**Identity authority (connected surfaces).** Personal OS resolves who sent a surface message (Resolver) and submits the work for that person. It authenticates with its own ES256 token: issuer `APPPORT_AGENT_IDENTITY_ISSUER`, verified with `APPPORT_AGENT_IDENTITY_PUBLIC_KEY`, audience `appport-agent-identity`. The issuer must differ from the requester issuer.
+**Identity authority (connected surfaces).** Personal OS resolves who sent a surface message (Resolver) and submits the work for that person. It signs a token for each request: ES256, issuer `APPPORT_AGENT_IDENTITY_ISSUER`, verified with `APPPORT_AGENT_IDENTITY_PUBLIC_KEY`, audience `appport-agent-identity`, `sub` the person, `azp` `surfaces` (the asserting party), and at most five minutes between `iat` and `exp`. Any other token from that issuer (no `azp`, a longer life, another audience) is refused with `401`. The issuer must differ from the requester issuer.
 
-- **What it may send:** only that token may carry `onBehalfOf` (the person) and `surface` (scalar provenance, at most 4 KB). Anyone else's token gets `403 ON_BEHALF_OF_NOT_ALLOWED`.
+- **Who it is for:** the person comes only from the verified token's `sub`. A body `onBehalfOf` is not needed; one that names anyone else gets `403 ON_BEHALF_OF_NOT_ALLOWED`, as does any requester token that carries `onBehalfOf` or `surface`. Only the authority's token may carry `surface` (scalar provenance, at most 4 KB).
 - **Who the work is for:** it is accepted as `<requester issuer>:<person>`, the same requester as the person's own submissions, and runs under that person's grants.
-- **What is recorded:** the submission keeps who asserted the person (`assertedBy`) and the surface provenance. Both are shown by `GET /work/:id`, which the authority may read for work it submitted.
-- **Finding its work:** `GET /submissions/:person/:key` finds work the authority submitted by its own key. It lets the authority learn whether a submission with no definite answer was accepted, without sending it again.
+- **What is recorded:** the submission keeps who asserted the person (`assertedBy`) and the surface provenance. Both are shown by `GET /work/:id`, which the authority may read (and answer or cancel) for work it submitted, only with a token for the person the work is for.
+- **Finding its work:** `GET /submissions/:person/:key` finds work the authority submitted by its own key, for the person its token names (`:person` must be that person, or `403`). It lets the authority learn whether a submission with no definite answer was accepted, without sending it again.
 
 **Progress** is recorded by the `work` channel's event handlers as immutable FeltDB checkpoints, never overwritten:
 

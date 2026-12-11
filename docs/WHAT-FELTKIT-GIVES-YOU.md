@@ -16,40 +16,40 @@ Measured by `feltkit measure` (feltkit.measure/1). FeltKit 0.6.0 (installed 0.6.
 
 | Class | Files | Lines of code | Meaning |
 |---|--:|--:|---|
-| domain | 52 | 7461 | Server code that expresses the application: collections, rules, queries, mutations, actions (feltkit/). |
+| domain | 53 | 7508 | Server code that expresses the application: collections, rules, queries, mutations, actions (feltkit/). |
 | experience | 35 | 2794 | What people see and use: UI, styles, HTML, browser extension. |
-| infrastructure | 21 | 3013 | Plumbing the application wrote for itself: scripts, servers, adapters, app-built audit or queues. |
+| infrastructure | 21 | 3084 | Plumbing the application wrote for itself: scripts, servers, adapters, app-built audit or queues. |
 | generated | 2 | 40 | Written by a tool and unchanged: codegen output, or scaffolded files still identical to the template. |
 | configuration | 13 | 400 | Build, package, deployment and tool configuration. |
-| tests | 66 | 13685 | Tests, fixtures and acceptance scripts. |
+| tests | 66 | 13793 | Tests, fixtures and acceptance scripts. |
 | excluded | 60 | 12424 | Not code: documentation, images, fonts, lockfiles, licences. |
 | unclassified | 12 | 0 | No rule applies. Declare it in feltkit.measure.json. |
 
-**Authored by the application** (domain + experience + infrastructure + configuration): 13668 lines in 121 files. Tests: 13685 lines.
+**Authored by the application** (domain + experience + infrastructure + configuration): 13786 lines in 122 files. Tests: 13793 lines.
 
 **Provenance.** Scaffolded by create-feltkit 0.3.22 (tasks): 20 files, 4 unchanged, 15 changed, 1 removed. Generated API: matches regeneration.
 
-**Definitions** (`app.*` in feltkit/): 20 action, 2 agent, 20 collection, 8 integration, 77 mutation, 31 query. Collections: documents, conversations, messages, memories, tasks, projects, actions, outbox, pageReads, settings, identityLinks, agentwork, invocations, interactions, researchRuns, researchBudgets, researchSources, prospects, xPosts, xState.
+**Definitions** (`app.*` in feltkit/): 20 action, 2 agent, 20 collection, 7 integration, 77 mutation, 31 query. Collections: documents, conversations, messages, memories, tasks, projects, actions, outbox, pageReads, settings, identityLinks, agentwork, invocations, interactions, researchRuns, researchBudgets, researchSources, prospects, xPosts, xState.
 
 ### Platform consumption (static call sites)
 
 | API | Call sites | Files |
 |---|--:|--:|
-| `@feltdb/feltkit s` | 1778 | 35 |
+| `@feltdb/feltkit s` | 1750 | 35 |
 | `ctx.db` | 307 | 27 |
 | `@feltdb/feltkit fail` | 90 | 22 |
-| `@feltdb/feltkit/testing createTestApp` | 65 | 24 |
+| `@feltdb/feltkit/testing createTestApp` | 66 | 24 |
 | `@feltdb/feltkit/testing TestApp` | 65 | 22 |
-| `@feltdb/feltkit feltkit` | 58 | 1 |
-| `@feltdb/feltkit MutationCtx` | 51 | 11 |
+| `@feltdb/feltkit feltkit` | 59 | 1 |
+| `@feltdb/feltkit MutationCtx` | 50 | 11 |
 | `ctx.runMutation` | 43 | 6 |
 | `@feltdb/feltkit/react useMutation` | 36 | 5 |
 | `ctx.auth` | 32 | 12 |
 | `@feltdb/feltkit/react useQuery` | 26 | 5 |
 | `ctx.agent` | 21 | 4 |
-| `ctx.integrations` | 21 | 10 |
 | `ctx.authority` | 20 | 8 |
 | `@feltdb/feltkit ActionCtx` | 18 | 6 |
+| `ctx.integrations` | 16 | 9 |
 | `@feltdb/feltkit/client ref` | 11 | 1 |
 | `ctx.afterCommit.jobs` | 11 | 8 |
 | `@feltdb/feltkit/react useFeltKit` | 10 | 6 |
@@ -83,7 +83,7 @@ Measured by `feltkit measure` (feltkit.measure/1). FeltKit 0.6.0 (installed 0.6.
 
 | Finding | Where | Evidence | Platform alternative |
 |---|---|---|---|
-| App-built business audit trail (acknowledged: the actions collection is the assistant's proposal and approval log (status, approval, evidence), not a business audit trail; FeltKit's agent proposals cover the model's part) | `feltkit/app.ts:602` | `export const actions = app.collection(` | app.auditTrail (events written in the change's transaction, ordered per subject by a FeltDB sequence) |
+| App-built business audit trail (acknowledged: the actions collection is the assistant's proposal and approval log (status, approval, evidence), not a business audit trail; FeltKit's agent proposals cover the model's part) | `feltkit/app.ts:550` | `export const actions = app.collection(` | app.auditTrail (events written in the change's transaction, ordered per subject by a FeltDB sequence) |
 | App-built queue or scheduler | `scripts/share-acceptance.mjs:84` | `const timer = setInterval(async () => {` | ctx.afterCommit.jobs.enqueue and operator-managed schedules |
 
 ### Checks

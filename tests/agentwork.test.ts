@@ -7,6 +7,7 @@
 import { test, after, before } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
+import { generateKeyPairSync, verify } from "node:crypto";
 import { createTestApp, type TestApp } from "@feltdb/feltkit/testing";
 import { api } from "../feltkit/_generated/api.js";
 import { routeOf } from "../feltkit/_route.js";
@@ -14,14 +15,33 @@ import { routeOf } from "../feltkit/_route.js";
 type Work = { workId: string; status: string; summary: string; decisions: string[]; questions: any[]; ledger: any[] };
 const stand = {
   url: "",
-  submissions: [] as Array<{ key: string; body: any }>,
+  submissions: [] as Array<{ key: string; body: any; person: string | null }>,
   answers: [] as Array<{ workId: string; answers: any[] }>,
   /** Every answer delivery Anywhere Aide attempted, refused or not. */
   answerAttempts: [] as string[],
   cancels: [] as string[],
   work: new Map<string, Work>(),
+  /** Every request's verified identity: the person its token names, and the token itself (to prove it is stored nowhere). */
+  identities: [] as Array<{ method: string; path: string; person: string | null; token: string }>,
 };
 let server: Server;
+
+// Anywhere Aide's identity key: the stand-in agent holds only the public half, as the real one does.
+const identityKeys = generateKeyPairSync("ec", { namedCurve: "P-256" });
+const IDENTITY_KEY = identityKeys.privateKey.export({ format: "pem", type: "pkcs8" }).toString();
+
+/** The person a request's identity token names, if it verifies as the agent verifies it; null if not. */
+function personOf(authorization: string | undefined): { person: string | null; token: string } {
+  const token = /^Bearer (.+)$/.exec(authorization ?? "")?.[1] ?? "";
+  const [header, payload, signature] = token.split(".");
+  if (!header || !payload || !signature) return { person: null, token };
+  const ok = verify("sha256", Buffer.from(`${header}.${payload}`), { key: identityKeys.publicKey, dsaEncoding: "ieee-p1363" }, Buffer.from(signature, "base64url"));
+  const claims = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+  const now = Math.floor(Date.now() / 1000);
+  const valid = ok && JSON.parse(Buffer.from(header, "base64url").toString("utf8")).alg === "ES256" && claims.iss === "personalos" && claims.aud === "appport-agent-identity" &&
+    claims.azp === "surfaces" && claims.exp > now && claims.exp - claims.iat <= 300 && typeof claims.sub === "string";
+  return { person: valid ? claims.sub : null, token };
+}
 
 before(async () => {
   server = createServer((req, res) => {
@@ -34,11 +54,14 @@ before(async () => {
         res.end(JSON.stringify(value));
       };
       const path = req.url ?? "";
+      const identity = personOf(req.headers.authorization);
+      stand.identities.push({ method: req.method ?? "", path, ...identity });
+      if (identity.person === null) return send(401, { code: "UNAUTHENTICATED" });
       if (req.method === "POST" && path === "/work") {
         const key = String(req.headers["idempotency-key"] ?? "");
         const workId = `work_${Buffer.from(key).toString("hex").padEnd(16, "0").slice(0, 32)}`;
         if (!stand.work.has(workId)) {
-          stand.submissions.push({ key, body });
+          stand.submissions.push({ key, body, person: identity.person });
           stand.work.set(workId, { workId, status: "running", summary: "Running.", decisions: [], questions: [], ledger: [] });
         }
         return send(201, { workId, sessionId: "wrun_standin" });
@@ -72,12 +95,12 @@ after(() => server.close());
 const connect = () => {
   process.env.PERSONALOS_AGENT_URL = stand.url;
   process.env.PERSONALOS_AGENT_POLL_MS = "1";
-  process.env.FELTKIT_CREDENTIAL_AGENT_IDENTITY = "stand-in-identity-token";
+  process.env.PERSONALOS_AGENT_IDENTITY_KEY = IDENTITY_KEY;
 };
 const disconnect = () => {
   delete process.env.PERSONALOS_AGENT_URL;
   delete process.env.PERSONALOS_AGENT_POLL_MS;
-  delete process.env.FELTKIT_CREDENTIAL_AGENT_IDENTITY;
+  delete process.env.PERSONALOS_AGENT_IDENTITY_KEY;
 };
 
 /** Run every follow-up of agent work now, whenever it was scheduled for. */
@@ -128,7 +151,8 @@ test("with an agent connected, multi-step work from chat is handed over once (th
     assert.deepEqual([work.routedBy, work.messageId, work.agent.state], ["rules", out.messageId, "accepted"]);
     const sent = stand.submissions.at(-1)!;
     assert.equal(sent.key, `chat:${out.messageId}`);
-    assert.deepEqual([sent.body.onBehalfOf, sent.body.objective, sent.body.readOnly], ["ada", "Organize my move, research movers, and prepare a plan.", false]);
+    // Who it is for is the person the request's own identity token names, and nothing in the body.
+    assert.deepEqual([sent.person, sent.body.onBehalfOf, sent.body.objective, sent.body.readOnly], ["ada", undefined, "Organize my move, research movers, and prepare a plan.", false]);
     assert.match((await texts(t, "ada", out.conversationId)).join("\n"), /Handed to your agent \(it has 3 steps to carry out\)/);
 
     const again = await turn(t, "ada", "Organize my move, research movers, and prepare a plan.", "client-move-0001");
@@ -240,6 +264,50 @@ test("the owner stops agent work: the stop reaches the agent once, the work ends
     assert.match((await texts(t, "ada", out.conversationId)).join("\n"), /Stopped, as you asked\./);
     await assert.rejects(t.as("ada").mutation(api.agentwork.cancel, { id: work.id }), (e: any) => e.code === "FAILED_PRECONDITION");
   } finally {
+    await t.close();
+    disconnect();
+  }
+});
+
+test("every request to the agent asserts the person it is for in its own short-lived token, which names no one else and is stored and logged nowhere", async () => {
+  connect();
+  const t = await createTestApp();
+  const output: string[] = [];
+  const write = { out: process.stdout.write, err: process.stderr.write };
+  const capture = (stream: "out" | "err") => function (this: unknown, chunk: unknown, ...rest: unknown[]) {
+    output.push(String(chunk));
+    return (write[stream] as (...args: unknown[]) => boolean).call(stream === "out" ? process.stdout : process.stderr, chunk, ...rest);
+  };
+  process.stdout.write = capture("out") as typeof process.stdout.write;
+  process.stderr.write = capture("err") as typeof process.stderr.write;
+  try {
+    const from = stand.identities.length;
+    const ada = await turn(t, "ada", "Organize the garage, research shelving, and prepare a plan.", "client-identity-ada-1");
+    const grace = await turn(t, "grace", "Organize the attic, research storage, and prepare a plan.", "client-identity-grace-1");
+    await settle(t);
+    const adaWork = await workOf(t, "ada", ada.conversationId);
+    const graceWork = await workOf(t, "grace", grace.conversationId);
+    assert.deepEqual([adaWork.agent.state, graceWork.agent.state], ["accepted", "accepted"]);
+    const seen = stand.identities.slice(from);
+    const forWork = (workId: string | undefined) => seen.filter((r) => r.path.startsWith(`/work/${workId}`));
+    // Each submission names its own person in its own token; the body names no one.
+    const submitted = seen.filter((r) => r.method === "POST" && r.path === "/work");
+    assert.deepEqual(submitted.map((r) => r.person).sort(), ["ada", "grace"]);
+    for (const s of stand.submissions.filter((s) => [`chat:${ada.messageId}`, `chat:${grace.messageId}`].includes(s.key)))
+      assert.equal(s.body.onBehalfOf, undefined, "the body never names the person");
+    // Reading each piece of work afterwards is done as its own person, never as someone else.
+    assert.ok(forWork(adaWork.agent.workId).length > 0 && forWork(graceWork.agent.workId).length > 0);
+    assert.ok(forWork(adaWork.agent.workId).every((r) => r.person === "ada"), "Ada's work, as Ada");
+    assert.ok(forWork(graceWork.agent.workId).every((r) => r.person === "grace"), "Grace's work, as Grace");
+    // Every token was signed for one request: none is reused.
+    assert.equal(new Set(seen.map((r) => r.token)).size, seen.length);
+    // No token, and not the key, is kept in what Anywhere Aide records or writes to its logs.
+    const recorded = JSON.stringify([await t.as("ada").query(api.agentwork.list, {}), await t.as("grace").query(api.agentwork.list, {})]) + output.join("");
+    for (const { token } of seen) assert.ok(!recorded.includes(token) && !recorded.includes(token.split(".")[2]!), "an identity token was recorded");
+    assert.ok(!recorded.includes(IDENTITY_KEY.split("\n")[1]!), "the identity key was recorded");
+  } finally {
+    process.stdout.write = write.out;
+    process.stderr.write = write.err;
     await t.close();
     disconnect();
   }
