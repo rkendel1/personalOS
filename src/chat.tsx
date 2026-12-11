@@ -87,7 +87,11 @@ export type Compose = { text: string; nonce: number };
 
 export function Chat({ conversationId, onConversation, onError, name, compose }: { conversationId: string | null; onConversation: (id: string | null) => void; onError: (e: unknown) => void; name: string | null; compose?: Compose | null }) {
   const conversations = useQuery(api.conversations.list) ?? [];
-  const messages = useQuery(api.conversations.messagesOf, conversationId ? { conversationId } : "skip") ?? [];
+  const messagesState = useQueryState(api.conversations.messagesOf, conversationId ? { conversationId } : "skip");
+  const messages = messagesState.data ?? [];
+  // An address (#/chat/<id>) the server does not answer: unknown, or not this account's. Said as such, never shown as
+  // an empty new conversation that a message would silently start somewhere else.
+  const unavailable = Boolean(conversationId && messagesState.error);
   const actions = (useQuery(api.actions.list, { limit: 500 }) ?? []) as Action[];
   const turn = useAction(api.turn.turn);
   const own = useOwnActions({ limit: 200 });
@@ -127,7 +131,7 @@ export function Chat({ conversationId, onConversation, onError, name, compose }:
 
   const submit = async (text: string) => {
     const t = text.trim();
-    if (!t || pending) return;
+    if (!t || pending || unavailable) return;
     setPending(t);
     setDraft("");
     try {
@@ -167,7 +171,7 @@ export function Chat({ conversationId, onConversation, onError, name, compose }:
         <button className="ghost icon-btn" onClick={() => setShowThreads((v) => !v)} aria-expanded={showThreads} aria-label="Conversations">
           <Icon name="threads" />
         </button>
-        <div className="chat-title">{conversations.find((c) => c.id === conversationId)?.title ?? "New conversation"}</div>
+        <div className="chat-title">{unavailable ? "Conversation unavailable" : conversations.find((c) => c.id === conversationId)?.title ?? "New conversation"}</div>
         <button className="ghost icon-btn" onClick={() => (onConversation(null), setShowThreads(false), input.current?.focus())} aria-label="New conversation" title="New conversation">
           <Icon name="plus" />
         </button>
@@ -185,10 +189,18 @@ export function Chat({ conversationId, onConversation, onError, name, compose }:
         </div>
       )}
 
-      {conversationId && <Provenance conversationId={conversationId} />}
+      {conversationId && !unavailable && <Provenance conversationId={conversationId} />}
 
       <div className="messages" aria-live="polite">
-        {!conversationId && !pending ? (
+        {unavailable ? (
+          <div className="empty" data-testid="conversation-unavailable" role="status">
+            <h1>This conversation isn't available</h1>
+            <p className="muted">It doesn't exist, or it isn't yours. Nothing was opened in its place.</p>
+            <div className="examples">
+              <button className="chip" onClick={() => onConversation(null)}>Start a new conversation</button>
+            </div>
+          </div>
+        ) : !conversationId && !pending ? (
           <div className="empty">
             <div className="empty-mark" aria-hidden="true">◐</div>
             <h1>{name ? `Hi ${name}.` : "Hi."} What are we getting done?</h1>
@@ -317,7 +329,7 @@ export function Chat({ conversationId, onConversation, onError, name, compose }:
         <div ref={end} />
       </div>
 
-      <form className="composer" onSubmit={(e) => (e.preventDefault(), void submit(draft))}>
+      <form className="composer" hidden={unavailable} onSubmit={(e) => (e.preventDefault(), void submit(draft))}>
         <textarea ref={input} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} placeholder="Ask, tell, or remind…" rows={1} aria-label="Message" maxLength={4000} />
         {pending ? (
           <button type="button" className="send stop" onClick={() => turn.cancel()} aria-label="Stop">

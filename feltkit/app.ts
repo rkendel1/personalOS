@@ -123,6 +123,16 @@ export const app = feltkit({
   // without a redeploy (docs/RESOLVER.md in @feltdb/feltkit). Development uses Studio → Models.
   // Development may name one too (PERSONALOS_MODEL_REF, with RESOLVER_URL / RESOLVER_API_KEY), to switch models live.
   agent: { model: { production: "ref://prod/personalos/model", ...(process.env.PERSONALOS_MODEL_REF ? { development: process.env.PERSONALOS_MODEL_REF as `ref://${string}` } : {}) } },
+  // GET /v1/ui: this app's navigation publication (AppPort/ui/1). No authority, no data: see components/ui.ts.
+  components: {
+    ui: {
+      entry: "components/ui.ts",
+      routes: ["/v1/"],
+      principal: { id: "component:ui", roles: [] },
+      network: "none",
+      description: "The AppPort/ui/1 navigation publication at GET /v1/ui.",
+    },
+  },
   services: {
     notifications: { types: ["reminder.due", "checkin.daily", "review.weekly", "outbox.result"] },
     configuration: true,

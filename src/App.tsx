@@ -8,6 +8,7 @@ import { describe, ResetForm, SignedOut } from "./auth";
 import { Chat, type Compose } from "./chat";
 import { Activity, Files, MemoryScreen, Projects, Settings, Tasks, Today } from "./screens";
 import { clientDay } from "./ui";
+import { hereFor, workplaceReturnUrl } from "./navigation";
 
 type Tab = "chat" | "today" | "tasks" | "memory" | "research" | "projects" | "files" | "activity" | "settings";
 const PRIMARY: Array<{ tab: Tab; label: string }> = [
@@ -153,7 +154,13 @@ function Workspace(props: {
     order,
     current: tab === i.tab,
   }));
+  // Back to Workplace (docs/NAVIGATION.md): only when this deployment names one; it carries the open conversation's id.
+  const workplace = useQuery(api.navigation.workplace, {});
+  const shownNavigation: Array<{ id: string; label: string; href: string; group?: string; order: number; current: boolean }> = workplace?.origin
+    ? [...navigation, { id: "workplace", label: "Back to Workplace", href: workplaceReturnUrl(workplace.origin, hereFor(tab, conversation)), group: "Workplace", order: 100, current: false }]
+    : navigation;
   const onNavigate = (href: string) => {
+    if (/^https?:\/\//.test(href)) return window.location.assign(href);
     const next = href.replace(/^#\/?/, "").split("/")[0] as Tab;
     go(next, next === "chat" ? lastConversation.current : null);
     // Keyboard and screen-reader users start at the new page (stack-ui product-shell §2).
@@ -165,7 +172,7 @@ function Workspace(props: {
       className="app-shell"
       product={{ name: "Anywhere Aide", homeHref: "#/chat", mark: "A" }}
       mainId="main"
-      navigation={navigation}
+      navigation={shownNavigation}
       onNavigate={onNavigate}
       narrowNavigation="menu"
       navigationOpen={menuOpen}
