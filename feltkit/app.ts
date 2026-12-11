@@ -118,6 +118,9 @@ export const app = feltkit({
     application: { env: "AUTHBOUNDRY_APPLICATION", development: "personalos" },
     checkCredential: "credential-ref:authboundry-check",
     executor: { principal: "agent:personalos", type: "agent" },
+    // Development and tests may point AUTHBOUNDRY_URL at an AuthBoundry on 127.0.0.1 over plain HTTP.
+    // FeltKit allows that only to a loopback IP literal and never in production, which requires HTTPS.
+    insecureLoopback: true,
   },
   // Production decides with whatever this Resolver reference points to; change the model there,
   // without a redeploy (docs/RESOLVER.md in @feltdb/feltkit). Development uses Studio → Models.
