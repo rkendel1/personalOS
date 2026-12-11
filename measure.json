@@ -2,8 +2,8 @@
   "schema": "feltkit.measure/1",
   "app": {
     "name": "personalos",
-    "feltkit": "0.6.3",
-    "installed": "0.6.3"
+    "feltkit": "0.6.4",
+    "installed": "0.6.4"
   },
   "method": {
     "files": "git ls-files (tracked, and untracked files that are not ignored); node_modules, dist, .feltkit and .git are never counted",
@@ -31,7 +31,7 @@
   "totals": {
     "domain": {
       "files": 53,
-      "lines": 7508
+      "lines": 7509
     },
     "experience": {
       "files": 35,
@@ -63,7 +63,7 @@
     },
     "excluded": {
       "files": 60,
-      "lines": 12412
+      "lines": 12365
     },
     "unclassified": {
       "files": 12,
@@ -72,7 +72,7 @@
   },
   "authored": {
     "files": 122,
-    "lines": 13787
+    "lines": 13788
   },
   "definitions": {
     "app": {
@@ -328,7 +328,7 @@
       "id": "audit-trail",
       "title": "App-built business audit trail",
       "file": "feltkit/app.ts",
-      "line": 550,
+      "line": 553,
       "evidence": "export const actions = app.collection(",
       "platform": "app.auditTrail (events written in the change's transaction, ordered per subject by a FeltDB sequence)",
       "acknowledged": "the actions collection is the assistant's proposal and approval log (status, approval, evidence), not a business audit trail; FeltKit's agent proposals cover the model's part"
@@ -1306,7 +1306,7 @@
       "path": "feltkit/app.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
-      "lines": 765,
+      "lines": 766,
       "scaffold": "modified"
     },
     {
@@ -1575,7 +1575,7 @@
       "path": "package-lock.json",
       "class": "excluded",
       "basis": "lockfile",
-      "lines": 4082
+      "lines": 4035
     },
     {
       "path": "package.json",
