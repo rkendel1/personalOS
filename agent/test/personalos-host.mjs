@@ -27,6 +27,10 @@ if (process.argv[2] === "--copy-project") {
   rmSync(projectDir, { force: true, recursive: true });
   mkdirSync(projectDir, { recursive: true });
   cpSync(join(source, "feltkit"), join(projectDir, "feltkit"), { recursive: true });
+  // The /v1/ui component and the pure navigation module both feltkit/ and components/ import.
+  cpSync(join(source, "components"), join(projectDir, "components"), { recursive: true });
+  mkdirSync(join(projectDir, "src"), { recursive: true });
+  cpSync(join(source, "src/navigation.ts"), join(projectDir, "src/navigation.ts"));
   cpSync(join(source, "package.json"), join(projectDir, "package.json"));
   symlinkSync(join(source, "node_modules"), join(projectDir, "node_modules"), "dir");
   process.exit(0);

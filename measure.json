@@ -30,12 +30,12 @@
   },
   "totals": {
     "domain": {
-      "files": 51,
-      "lines": 7443
+      "files": 52,
+      "lines": 7461
     },
     "experience": {
-      "files": 33,
-      "lines": 2712
+      "files": 35,
+      "lines": 2794
     },
     "infrastructure": {
       "files": 21,
@@ -43,15 +43,15 @@
     },
     "generated": {
       "files": 2,
-      "lines": 39
+      "lines": 40
     },
     "configuration": {
       "files": 13,
-      "lines": 399
+      "lines": 400
     },
     "tests": {
-      "files": 65,
-      "lines": 13628
+      "files": 66,
+      "lines": 13685
     },
     "third-party": {
       "files": 0,
@@ -62,8 +62,8 @@
       "lines": 0
     },
     "excluded": {
-      "files": 59,
-      "lines": 12446
+      "files": 60,
+      "lines": 12424
     },
     "unclassified": {
       "files": 12,
@@ -71,8 +71,8 @@
     }
   },
   "authored": {
-    "files": 118,
-    "lines": 13567
+    "files": 121,
+    "lines": 13668
   },
   "definitions": {
     "app": {
@@ -81,7 +81,7 @@
       "collection": 20,
       "integration": 8,
       "mutation": 77,
-      "query": 30
+      "query": 31
     },
     "collections": [
       "documents",
@@ -109,8 +109,8 @@
   "consumption": [
     {
       "api": "@feltdb/feltkit s",
-      "callSites": 1775,
-      "files": 34
+      "callSites": 1778,
+      "files": 35
     },
     {
       "api": "ctx.db",
@@ -123,14 +123,14 @@
       "files": 22
     },
     {
+      "api": "@feltdb/feltkit/testing createTestApp",
+      "callSites": 65,
+      "files": 24
+    },
+    {
       "api": "@feltdb/feltkit/testing TestApp",
       "callSites": 65,
       "files": 22
-    },
-    {
-      "api": "@feltdb/feltkit/testing createTestApp",
-      "callSites": 63,
-      "files": 23
     },
     {
       "api": "@feltdb/feltkit feltkit",
@@ -278,6 +278,11 @@
       "files": 1
     },
     {
+      "api": "@feltdb/feltkit/react useQueryState",
+      "callSites": 2,
+      "files": 1
+    },
+    {
       "api": "ctx.services.notifications",
       "callSites": 2,
       "files": 1
@@ -286,6 +291,11 @@
       "api": "ctx.signal",
       "callSites": 2,
       "files": 2
+    },
+    {
+      "api": "@feltdb/feltkit defineComponent",
+      "callSites": 1,
+      "files": 1
     },
     {
       "api": "@feltdb/feltkit GenerationMessage",
@@ -311,11 +321,6 @@
       "api": "@feltdb/feltkit/react useConnectionState",
       "callSites": 1,
       "files": 1
-    },
-    {
-      "api": "@feltdb/feltkit/react useQueryState",
-      "callSites": 1,
-      "files": 1
     }
   ],
   "findings": [
@@ -323,7 +328,7 @@
       "id": "audit-trail",
       "title": "App-built business audit trail",
       "file": "feltkit/app.ts",
-      "line": 592,
+      "line": 602,
       "evidence": "export const actions = app.collection(",
       "platform": "app.auditTrail (events written in the change's transaction, ordered per subject by a FeltDB sequence)",
       "acknowledged": "the actions collection is the assistant's proposal and approval log (status, approval, evidence), not a business audit trail; FeltKit's agent proposals cover the model's part"
@@ -592,7 +597,7 @@
       "path": "agent/test/personalos-host.mjs",
       "class": "tests",
       "basis": "declared: the agent's suites and their process harnesses (real eve, FeltDB, AppPort, AuthBoundry, Resolver, and PersonalOS itself)",
-      "lines": 184
+      "lines": 187
     },
     {
       "path": "agent/test/personalos.test.mjs",
@@ -653,6 +658,12 @@
       "class": "configuration",
       "basis": "configuration file",
       "lines": 27
+    },
+    {
+      "path": "components/ui.ts",
+      "class": "experience",
+      "basis": "path: components/ (UI)",
+      "lines": 18
     },
     {
       "path": "deploy/hetzner/compose.yml",
@@ -740,6 +751,12 @@
     },
     {
       "path": "docs/M4-REGISTER.md",
+      "class": "excluded",
+      "basis": "documentation",
+      "lines": 0
+    },
+    {
+      "path": "docs/NAVIGATION.md",
       "class": "excluded",
       "basis": "documentation",
       "lines": 0
@@ -1186,7 +1203,7 @@
       "path": "feltkit/_generated/api.ts",
       "class": "generated",
       "basis": "codegen (matches regeneration)",
-      "lines": 34,
+      "lines": 35,
       "scaffold": "modified"
     },
     {
@@ -1283,7 +1300,7 @@
       "path": "feltkit/app.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
-      "lines": 804,
+      "lines": 813,
       "scaffold": "modified"
     },
     {
@@ -1382,6 +1399,12 @@
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
       "lines": 53
+    },
+    {
+      "path": "feltkit/navigation.ts",
+      "class": "domain",
+      "basis": "path: feltkit/ (server functions)",
+      "lines": 9
     },
     {
       "path": "feltkit/outbox.ts",
@@ -1546,13 +1569,13 @@
       "path": "package-lock.json",
       "class": "excluded",
       "basis": "lockfile",
-      "lines": 4116
+      "lines": 4094
     },
     {
       "path": "package.json",
       "class": "configuration",
       "basis": "configuration file",
-      "lines": 50,
+      "lines": 51,
       "scaffold": "modified"
     },
     {
@@ -1629,7 +1652,7 @@
       "path": "src/App.tsx",
       "class": "experience",
       "basis": "path: src/ (UI)",
-      "lines": 196,
+      "lines": 202,
       "scaffold": "modified"
     },
     {
@@ -1642,7 +1665,7 @@
       "path": "src/chat.tsx",
       "class": "experience",
       "basis": "path: src/ (UI)",
-      "lines": 428
+      "lines": 440
     },
     {
       "path": "src/main.tsx",
@@ -1650,6 +1673,12 @@
       "basis": "path: src/ (UI)",
       "lines": 16,
       "scaffold": "modified"
+    },
+    {
+      "path": "src/navigation.ts",
+      "class": "experience",
+      "basis": "path: src/ (UI)",
+      "lines": 46
     },
     {
       "path": "src/research.tsx",
@@ -1844,6 +1873,12 @@
       "class": "tests",
       "basis": "path: tests",
       "lines": 328
+    },
+    {
+      "path": "tests/navigation.test.ts",
+      "class": "tests",
+      "basis": "path: tests",
+      "lines": 54
     },
     {
       "path": "tests/pages.test.ts",
