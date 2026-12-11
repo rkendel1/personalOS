@@ -2,8 +2,8 @@
   "schema": "feltkit.measure/1",
   "app": {
     "name": "personalos",
-    "feltkit": "0.6.0",
-    "installed": "0.6.0"
+    "feltkit": "0.6.3",
+    "installed": "0.6.3"
   },
   "method": {
     "files": "git ls-files (tracked, and untracked files that are not ignored); node_modules, dist, .feltkit and .git are never counted",
@@ -47,7 +47,7 @@
     },
     "configuration": {
       "files": 13,
-      "lines": 400
+      "lines": 401
     },
     "tests": {
       "files": 66,
@@ -63,7 +63,7 @@
     },
     "excluded": {
       "files": 60,
-      "lines": 12424
+      "lines": 12412
     },
     "unclassified": {
       "files": 12,
@@ -72,7 +72,7 @@
   },
   "authored": {
     "files": 122,
-    "lines": 13786
+    "lines": 13787
   },
   "definitions": {
     "app": {
@@ -1575,13 +1575,13 @@
       "path": "package-lock.json",
       "class": "excluded",
       "basis": "lockfile",
-      "lines": 4094
+      "lines": 4082
     },
     {
       "path": "package.json",
       "class": "configuration",
       "basis": "configuration file",
-      "lines": 51,
+      "lines": 52,
       "scaffold": "modified"
     },
     {
