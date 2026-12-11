@@ -71,7 +71,7 @@ function signEs256(privateKey, claims) {
   const header = encode({ alg: "ES256", typ: "JWT" });
   const payload = encode({
     aud: "appport-agent-identity",
-    exp: now + 3600,
+    exp: now + 300,
     iat: now,
     iss: IDENTITY_ISSUER,
     ...claims,
@@ -82,7 +82,12 @@ function signEs256(privateKey, claims) {
     .toString("base64url");
   return `${header}.${payload}.${signature}`;
 }
-const IDENTITY_TOKEN = signEs256(identityKeys.privateKey, { sub: "surfaces" });
+/** What Personal OS signs for each request: a short-lived token naming the person, asserted by "surfaces". */
+const identityToken = (person, claims = {}) =>
+  signEs256(identityKeys.privateKey, { azp: "surfaces", sub: person, ...claims });
+const IDENTITY_KEY = identityKeys.privateKey.export({ format: "pem", type: "pkcs8" }).toString();
+/** Every identity token starts with this (its ES256 JWT header): none may be stored or logged anywhere. */
+const IDENTITY_TOKEN_HEADER = `${Buffer.from(JSON.stringify({ alg: "ES256", typ: "JWT" })).toString("base64url")}.`;
 
 const freePort = () =>
   new Promise((resolve) => {
@@ -134,7 +139,7 @@ async function startResolver() {
 const hostEnv = (extra = {}) =>
   cleanEnv({
     APPPORT_AGENT_CREDENTIAL_FILE: credentialFile,
-    FELTKIT_CREDENTIAL_AGENT_IDENTITY: IDENTITY_TOKEN,
+    PERSONALOS_AGENT_IDENTITY_KEY: IDENTITY_KEY,
     FELTKIT_CREDENTIAL_RESOLVER_LINK: resolver.keys.write,
     FELTKIT_CREDENTIAL_RESOLVER_RESOLVE: resolver.keys.read,
     NODE_ENV: "development",
@@ -501,16 +506,59 @@ describe("AnywhereAide surfaces through eve", { skip: SKIP }, () => {
     assert.equal(direct.status, 403);
     assert.equal((await direct.json()).code, "ON_BEHALF_OF_NOT_ALLOWED");
     const forged = await eveSubmit(
-      signEs256(strangerKeys.privateKey, { sub: "surfaces" }),
+      signEs256(strangerKeys.privateKey, { azp: "surfaces", sub: "grace" }),
       "forged-authority",
-      { objective: invoke("tasks.list", {}), onBehalfOf: "grace" },
+      { objective: invoke("tasks.list", {}) },
     );
     assert.equal(forged.status, 401);
-    const unnamed = await eveSubmit(IDENTITY_TOKEN, "authority-unnamed", {
+    // The identity authority's own token binds the person: a body naming someone else is refused.
+    const redirected = await eveSubmit(identityToken("ada"), "authority-redirected", {
+      objective: invoke("tasks.list", {}),
+      onBehalfOf: "grace",
+    });
+    assert.equal(redirected.status, 403);
+    assert.equal((await redirected.json()).code, "ON_BEHALF_OF_NOT_ALLOWED");
+    // A token that names no person, the old unbound kind ("surfaces", no asserting party), or one that
+    // lives longer than one request should is not the identity authority's at all.
+    for (const [why, token] of [
+      ["unbound", signEs256(identityKeys.privateKey, { sub: "surfaces" })],
+      ["no asserting party", signEs256(identityKeys.privateKey, { sub: "ada" })],
+      ["another asserting party", identityToken("ada", { azp: "someone-else" })],
+      ["long-lived", identityToken("ada", { exp: Math.floor(Date.now() / 1000) + 3600 })],
+      [
+        "expired",
+        identityToken("ada", {
+          exp: Math.floor(Date.now() / 1000) - 120,
+          iat: Math.floor(Date.now() / 1000) - 400,
+        }),
+      ],
+      ["another audience", identityToken("ada", { aud: "appport-agent" })],
+    ]) {
+      const refused = await eveSubmit(token, `authority-${why.replaceAll(" ", "-")}`, {
+        objective: invoke("tasks.list", {}),
+      });
+      assert.equal(refused.status, 401, why);
+    }
+    // A valid token for Ada acts for Ada, and only for her: Grace's token cannot see or find it.
+    const forAda = await eveSubmit(identityToken("ada"), "authority-for-ada", {
       objective: invoke("tasks.list", {}),
     });
-    assert.equal(unnamed.status, 400);
+    assert.equal(forAda.status, 201);
+    const { workId: adaWorkId } = await forAda.json();
+    const asAuthority = (person, path) =>
+      fetch(new URL(path, agent.url), {
+        headers: { authorization: `Bearer ${identityToken(person)}` },
+      });
+    assert.equal((await eveWork("ada", adaWorkId)).requester, "appport-agent-operator:ada");
+    assert.equal(await eveWork("grace", adaWorkId), null, "not Grace's work");
+    assert.equal((await asAuthority("ada", `/work/${adaWorkId}`)).status, 200);
+    assert.equal((await asAuthority("grace", `/work/${adaWorkId}`)).status, 404);
+    assert.equal((await asAuthority("ada", "/submissions/ada/authority-for-ada")).status, 200);
+    const otherPerson = await asAuthority("grace", "/submissions/ada/authority-for-ada");
+    assert.equal(otherPerson.status, 403, "the path cannot name another person");
+    assert.equal((await otherPerson.json()).code, "ON_BEHALF_OF_NOT_ALLOWED");
 
+    const hostLog = host.output();
     const state = await snapshot();
     const claimed = state.surfaces.interactions.find((i) =>
       i.agent?.objective.includes("Claimed to be Grace"),
@@ -539,6 +587,18 @@ describe("AnywhereAide surfaces through eve", { skip: SKIP }, () => {
         .join("");
     for (const secret of [resolver.keys.read, resolver.keys.write])
       assert.ok(!everything.includes(secret), "a Resolver key reached eve");
+    // Identity tokens (signed for each request) and Personal OS's identity key are kept nowhere: not in
+    // eve's store, not in Personal OS's records, not in either process's logs.
+    const keyBody = IDENTITY_KEY.split("\n").slice(1, -2).join("");
+    for (const [where, text] of [
+      ["eve's store", everything],
+      ["Personal OS's records", JSON.stringify(state)],
+      ["Personal OS's log", hostLog + host.output()],
+      ["eve's log", agent.output()],
+    ]) {
+      assert.ok(!text.includes(IDENTITY_TOKEN_HEADER), `an identity token is in ${where}`);
+      assert.ok(!text.replaceAll(/\\n|\n/gu, "").includes(keyBody), `the identity key is in ${where}`);
+    }
     assert.match(
       work.surface.resolverRef,
       /^ref:\/\/identity\/personalos\//u,
@@ -648,7 +708,7 @@ describe("AnywhereAide surfaces through eve", { skip: SKIP }, () => {
       "ada",
     );
     assert.deepEqual([refused.state, refused.refusal?.code], ["refused", "FORBIDDEN"]);
-    // The bridge holds no anywhere.agent: it cannot run the follow-up step, and the agent integration is not on /appport.
+    // The bridge holds no anywhere.agent: it cannot run the follow-up step, and agent work is not on /appport.
     const state = await snapshot();
     const record = state.surfaces.interactions.find(
       (i) => i.key === `multiplayer:${done.mp.envelope.idempotencyKey}`,
@@ -726,9 +786,8 @@ describe("AnywhereAide surfaces through eve", { skip: SKIP }, () => {
   });
 
   it("14, 15: work the identity authority submits keeps eve's read-only enforcement and contract pinning", async () => {
-    const response = await eveSubmit(IDENTITY_TOKEN, "read-only-1", {
+    const response = await eveSubmit(identityToken("ada"), "read-only-1", {
       objective: invoke("tasks.create", { title: "Read-only must not create" }),
-      onBehalfOf: "ada",
       readOnly: true,
     });
     const { workId } = await response.json();

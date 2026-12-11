@@ -1,6 +1,13 @@
 import { defineChannel, GET, POST } from "eve/channels";
 import { parseAnswers } from "eve/client";
-import { jwtEcdsa, jwtHmac, routeAuth } from "eve/channels/auth";
+import {
+  extractBearerToken,
+  jwtEcdsa,
+  jwtHmac,
+  routeAuth,
+  verifyJwtEcdsa,
+  withAuthChallenges,
+} from "eve/channels/auth";
 import { call } from "eve/events";
 import { toolResultFrom } from "eve/tools";
 
@@ -38,22 +45,81 @@ const auth = [
 ];
 
 export const IDENTITY_AUDIENCE = "appport-agent-identity";
+/** Who, inside the identity authority, asserts the person: its `azp` (authorized party) claim. */
+export const ASSERTING_PARTY = "surfaces";
+/** The longest an identity token may live (exp - iat): each one is signed for one request. */
+export const MAX_IDENTITY_TOKEN_SECONDS = 300;
 const MAX_SURFACE_BYTES = 4096;
 const PERSON = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,99}$/u;
 
 const requesterIssuer = () => process.env.AGENT_JWT_ISSUER ?? "appport-agent-operator";
 
+/** A verified token's lifetime, read from its payload (only ever called after its signature verified). */
+function shortLived(token: string): boolean {
+  try {
+    const encoded = token.split(".")[1] ?? "";
+    const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as {
+      exp?: unknown;
+      iat?: unknown;
+    };
+    return (
+      typeof payload.exp === "number" &&
+      typeof payload.iat === "number" &&
+      payload.exp > payload.iat &&
+      payload.exp - payload.iat <= MAX_IDENTITY_TOKEN_SECONDS
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * The identity authority (Personal OS): it resolves who a surface's sender is and asserts that person here.
- * Only a token it signed (ES256, verified with its public key) may name a person; nobody else's can.
+ * Only a token it signed (ES256, verified with its public key) may name a person, and the token itself
+ * names them: `sub` is the person, `azp` the asserting party ("surfaces"). Each token is short-lived
+ * (at most five minutes) and bound to this audience. Nothing in a body or path can name anyone else.
  */
 function identityAuthority() {
   const publicKey = process.env.APPPORT_AGENT_IDENTITY_PUBLIC_KEY;
   const issuer = process.env.APPPORT_AGENT_IDENTITY_ISSUER;
   if (!publicKey || !issuer || issuer === requesterIssuer()) return null;
+  const config = {
+    algorithm: "ES256",
+    audiences: [IDENTITY_AUDIENCE],
+    claims: { azp: [ASSERTING_PARTY] },
+    issuer,
+    publicKey,
+  } as const;
+  const verify = withAuthChallenges(
+    async (request: Request) => {
+      const token = extractBearerToken(request.headers.get("authorization"));
+      const verified = await verifyJwtEcdsa(token, config);
+      if (!verified.ok || token === null || !shortLived(token)) return null;
+      return verified.sessionAuth;
+    },
+    [{ scheme: "Bearer" }],
+  );
+  type Caller = {
+    readonly attributes?: Readonly<Record<string, unknown>>;
+    readonly principalId?: string;
+    readonly subject?: string;
+  };
+  /** Whether the caller authenticated as the identity authority (its issuer, never the requester's). */
+  const isAuthority = (caller: Caller) => caller.principalId?.startsWith(`${issuer}:`) === true;
+  /** The person a verified authority token names, or undefined for any other caller. */
+  const personOf = (caller: Caller) =>
+    isAuthority(caller) &&
+    caller.attributes?.azp === ASSERTING_PARTY &&
+    typeof caller.subject === "string" &&
+    PERSON.test(caller.subject) &&
+    caller.principalId === `${issuer}:${caller.subject}`
+      ? caller.subject
+      : undefined;
   return {
-    auth: [jwtEcdsa({ algorithm: "ES256", audiences: [IDENTITY_AUDIENCE], issuer, publicKey })],
-    asserts: (principalId: string | undefined) => principalId?.startsWith(`${issuer}:`) === true,
+    assertedBy: `${issuer}:${ASSERTING_PARTY}`,
+    auth: [verify],
+    isAuthority,
+    personOf,
   };
 }
 
@@ -93,10 +159,12 @@ async function readerOf(request: Request, workId: string) {
   const caller = await routeAuth(request, [...auth, ...(authority?.auth ?? [])]);
   if (caller instanceof Response) return { ok: false, response: caller } as const;
   const submission = await readSubmission(workId);
+  // The identity authority reads only work it asserted, and only for the person its token names.
+  const person = authority?.personOf(caller);
   const reader =
-    authority?.asserts(caller.principalId) === true
-      ? submission?.asserted_by === caller.principalId
-        ? submission.requester
+    authority?.isAuthority(caller) === true
+      ? person !== undefined && submission?.asserted_by === authority.assertedBy
+        ? `${requesterIssuer()}:${person}`
         : undefined
       : caller.principalId;
   if (reader === undefined || submission === null || submission.requester !== reader)
@@ -133,18 +201,27 @@ export default defineChannel({
         readOnly?: unknown;
         surface?: unknown;
       } | null;
-      const asserting = authority?.asserts(caller.principalId) === true;
+      const asserting = authority?.isAuthority(caller) === true;
       if (!asserting && (body?.onBehalfOf !== undefined || body?.surface !== undefined))
         return problem(
           403,
           "ON_BEHALF_OF_NOT_ALLOWED",
           "Only the identity authority may name the person work is for.",
         );
-      if (asserting && (typeof body?.onBehalfOf !== "string" || !PERSON.test(body.onBehalfOf)))
+      // The person is the one the authority's verified token names, never the body's: a body that names
+      // anyone else is refused, not corrected.
+      const person = asserting ? authority?.personOf(caller) : undefined;
+      if (asserting && person === undefined)
         return problem(
           400,
           "INVALID_ON_BEHALF_OF",
-          "The identity authority must name the person (onBehalfOf).",
+          "The identity authority's token must name the person (sub).",
+        );
+      if (asserting && body?.onBehalfOf !== undefined && body.onBehalfOf !== person)
+        return problem(
+          403,
+          "ON_BEHALF_OF_NOT_ALLOWED",
+          "The identity authority's token names a different person than onBehalfOf.",
         );
       const surface = asserting ? surfaceOf(body?.surface) : {};
       if (surface === null)
@@ -153,13 +230,12 @@ export default defineChannel({
           "INVALID_SURFACE",
           "surface must be an object of scalar values, at most 4 KB.",
         );
-      const principalId = asserting
-        ? `${requesterIssuer()}:${String(body?.onBehalfOf)}`
-        : caller.principalId;
+      const assertedBy = authority?.assertedBy ?? "";
+      const principalId = asserting ? `${requesterIssuer()}:${String(person)}` : caller.principalId;
       const requester = asserting
         ? {
             ...caller,
-            attributes: { ...caller.attributes, assertedBy: caller.principalId },
+            attributes: { ...caller.attributes, assertedBy },
             principalId,
           }
         : caller;
@@ -179,7 +255,7 @@ export default defineChannel({
         key,
         objective,
         body?.readOnly === true,
-        asserting ? { assertedBy: caller.principalId, surface } : undefined,
+        asserting ? { assertedBy, surface } : undefined,
       );
       if (acceptance.outcome === "conflict")
         return problem(
@@ -268,17 +344,24 @@ export default defineChannel({
     GET("/submissions/:person/:key", async (request, { params }) => {
       const authority = identityAuthority();
       const caller = authority === null ? null : await routeAuth(request, authority.auth);
-      if (caller === null || caller instanceof Response || !authority?.asserts(caller.principalId))
+      const person =
+        caller === null || caller instanceof Response ? undefined : authority?.personOf(caller);
+      if (authority === null || person === undefined)
         return problem(
           403,
           "FORBIDDEN",
           "Only the identity authority may look up its submissions.",
         );
-      const person = params.person ?? "";
-      if (!PERSON.test(person)) return problem(400, "INVALID_ON_BEHALF_OF", "Not a person.");
+      // Only the person the token names: the path cannot name another.
+      if (params.person !== person)
+        return problem(
+          403,
+          "ON_BEHALF_OF_NOT_ALLOWED",
+          "The identity authority's token names a different person.",
+        );
       const workId = workIdFor(`${requesterIssuer()}:${person}`, params.key ?? "");
       const submission = await readSubmission(workId);
-      if (submission?.asserted_by !== caller.principalId)
+      if (submission?.asserted_by !== authority.assertedBy)
         return problem(404, "WORK_NOT_FOUND", "No work was submitted with this key.");
       return Response.json({ workId });
     }),

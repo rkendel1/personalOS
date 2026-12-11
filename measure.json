@@ -30,8 +30,8 @@
   },
   "totals": {
     "domain": {
-      "files": 52,
-      "lines": 7461
+      "files": 53,
+      "lines": 7508
     },
     "experience": {
       "files": 35,
@@ -39,7 +39,7 @@
     },
     "infrastructure": {
       "files": 21,
-      "lines": 3013
+      "lines": 3084
     },
     "generated": {
       "files": 2,
@@ -51,7 +51,7 @@
     },
     "tests": {
       "files": 66,
-      "lines": 13685
+      "lines": 13793
     },
     "third-party": {
       "files": 0,
@@ -71,15 +71,15 @@
     }
   },
   "authored": {
-    "files": 121,
-    "lines": 13668
+    "files": 122,
+    "lines": 13786
   },
   "definitions": {
     "app": {
       "action": 20,
       "agent": 2,
       "collection": 20,
-      "integration": 8,
+      "integration": 7,
       "mutation": 77,
       "query": 31
     },
@@ -109,7 +109,7 @@
   "consumption": [
     {
       "api": "@feltdb/feltkit s",
-      "callSites": 1778,
+      "callSites": 1750,
       "files": 35
     },
     {
@@ -124,7 +124,7 @@
     },
     {
       "api": "@feltdb/feltkit/testing createTestApp",
-      "callSites": 65,
+      "callSites": 66,
       "files": 24
     },
     {
@@ -134,12 +134,12 @@
     },
     {
       "api": "@feltdb/feltkit feltkit",
-      "callSites": 58,
+      "callSites": 59,
       "files": 1
     },
     {
       "api": "@feltdb/feltkit MutationCtx",
-      "callSites": 51,
+      "callSites": 50,
       "files": 11
     },
     {
@@ -168,11 +168,6 @@
       "files": 4
     },
     {
-      "api": "ctx.integrations",
-      "callSites": 21,
-      "files": 10
-    },
-    {
       "api": "ctx.authority",
       "callSites": 20,
       "files": 8
@@ -181,6 +176,11 @@
       "api": "@feltdb/feltkit ActionCtx",
       "callSites": 18,
       "files": 6
+    },
+    {
+      "api": "ctx.integrations",
+      "callSites": 16,
+      "files": 9
     },
     {
       "api": "@feltdb/feltkit/client ref",
@@ -328,7 +328,7 @@
       "id": "audit-trail",
       "title": "App-built business audit trail",
       "file": "feltkit/app.ts",
-      "line": 602,
+      "line": 550,
       "evidence": "export const actions = app.collection(",
       "platform": "app.auditTrail (events written in the change's transaction, ordered per subject by a FeltDB sequence)",
       "acknowledged": "the actions collection is the assistant's proposal and approval log (status, approval, evidence), not a business audit trail; FeltKit's agent proposals cover the model's part"
@@ -447,7 +447,7 @@
       "path": "agent/agent/channels/work.ts",
       "class": "infrastructure",
       "basis": "declared: PersonalOS's own eve agent (agent/): the durable work channel, operation ledger and AppPort tools that carry out delegated work through PersonalOS's /appport; a separate process",
-      "lines": 379
+      "lines": 450
     },
     {
       "path": "agent/agent/instructions.md",
@@ -561,7 +561,7 @@
       "path": "agent/test/anywhere.test.mjs",
       "class": "tests",
       "basis": "declared: the agent's suites and their process harnesses (real eve, FeltDB, AppPort, AuthBoundry, Resolver, and PersonalOS itself)",
-      "lines": 814
+      "lines": 865
     },
     {
       "path": "agent/test/feltkit-host.mjs",
@@ -1158,6 +1158,12 @@
       "lines": 30
     },
     {
+      "path": "feltkit/_agent.ts",
+      "class": "domain",
+      "basis": "path: feltkit/ (server functions)",
+      "lines": 94
+    },
+    {
       "path": "feltkit/_authority.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
@@ -1294,13 +1300,13 @@
       "path": "feltkit/anywhere.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
-      "lines": 213
+      "lines": 214
     },
     {
       "path": "feltkit/app.ts",
       "class": "domain",
       "basis": "path: feltkit/ (server functions)",
-      "lines": 813,
+      "lines": 765,
       "scaffold": "modified"
     },
     {
@@ -1740,7 +1746,7 @@
       "path": "tests/agentwork.test.ts",
       "class": "tests",
       "basis": "path: tests",
-      "lines": 217
+      "lines": 274
     },
     {
       "path": "tests/assistant.test.ts",

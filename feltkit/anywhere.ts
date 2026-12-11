@@ -8,9 +8,9 @@
  * personalos.assistant.converse for that person, it is recorded on the surface's own record
  * (`agent`, below) and handed to the agent here.
  *
- *   who         Anywhere Aide asserts the resolved person to the agent with its own identity token
- *               (integration `agent`, credential `agent-identity`). The agent accepts a person only
- *               from that token, and then acts only under that person's own grants to it, which
+ *   who         Anywhere Aide asserts the resolved person to the agent with its own identity token,
+ *               signed for each request and naming that person (`sub`; feltkit/_agent.ts). The agent
+ *               accepts a person only from that token, and then acts only under that person's own grants to it, which
  *               AuthBoundry decides at every AppPort call on Anywhere Aide's delegated /appport. Resolver,
  *               its keys and the sender's surface identity never leave Anywhere Aide (the agent receives
  *               them as provenance only, never as authority).
@@ -33,6 +33,7 @@ import { appendMessage } from "./assistant.js";
 import { moveInvocation } from "./invocationstate.js";
 import { announce } from "./interactions.js";
 import * as ops from "./_ops.js";
+import { answerWork, cancelWork, lookupWork, readWork, submitWork } from "./_agent.js";
 
 /** The AuthBoundry capability a person grants Anywhere Aide for taking their requests from a surface. */
 export const HANDOFF_CAPABILITY = "personalos.assistant.converse";
@@ -144,9 +145,9 @@ const refusedBy = (e: unknown) => {
 };
 
 /** The work the agent accepted under `key` for `owner`, or null (not found, or the agent unreachable). */
-async function lookup(ctx: MutationCtx, owner: string, key: string): Promise<string | null> {
+async function lookup(owner: string, key: string): Promise<string | null> {
   try {
-    const out = (await ctx.integrations.invoke("agent.lookup", { onBehalfOf: owner, key })) as { workId?: unknown };
+    const out = (await lookupWork(owner, key)) as { workId?: unknown };
     return typeof out?.workId === "string" ? out.workId : null;
   } catch {
     return null;
@@ -177,7 +178,7 @@ export async function step(ctx: MutationCtx, kind: Kind, id: string, next?: stri
 
   if (!agent.workId) {
     try {
-      const out = (await ctx.integrations.invoke("agent.submit", { objective: agent.objective, onBehalfOf: rec.owner, readOnly: false, surface: agent.surface, key: agent.key }, { idempotencyKey: agent.key })) as { workId?: unknown };
+      const out = (await submitWork(rec.owner, { objective: agent.objective, readOnly: false, surface: agent.surface, key: agent.key })) as { workId?: unknown };
       if (typeof out?.workId !== "string") throw Object.assign(new Error("The agent answered without a work id."), { code: "UNAVAILABLE" });
       agent = { ...agent, workId: out.workId, state: "accepted", submittedAt: now, error: undefined };
     } catch (e) {
@@ -186,9 +187,9 @@ export async function step(ctx: MutationCtx, kind: Kind, id: string, next?: stri
         await report(ctx, kind, rec, "failed", `The connected agent refused this request (${errorText(e)}). Nothing was done.`);
         return;
       }
-      // No definite answer (FeltKit then refuses to send the same key again until it is settled):
-      // the agent's own record says whether it has the work. Found: carry on with it. Not (yet): ask again later.
-      const found = await lookup(ctx, rec.owner, agent.key);
+      // No definite answer: the agent's own record says whether it has the work. Found: carry on with it.
+      // Not (yet): ask again later (the same key is the same work, so sending it again never repeats it).
+      const found = await lookup(rec.owner, agent.key);
       if (found === null) return later(ctx, kind, id, { ...agent, error: errorText(e) });
       agent = { ...agent, workId: found, state: "accepted", submittedAt: now, error: undefined };
     }
@@ -199,7 +200,7 @@ export async function step(ctx: MutationCtx, kind: Kind, id: string, next?: stri
   const stop = agent.cancel;
   if (stop && !stop.sentAt) {
     try {
-      await ctx.integrations.invoke("agent.cancel", { workId: agent.workId! });
+      await cancelWork(rec.owner, agent.workId!);
       agent = { ...agent, cancel: { ...stop, sentAt: now } };
     } catch (e) {
       if (!refusedBy(e)) return later(ctx, kind, id, { ...agent, error: errorText(e) });
@@ -211,7 +212,7 @@ export async function step(ctx: MutationCtx, kind: Kind, id: string, next?: stri
     const sending = unsent.map((a) => ({ interactionId: a.interactionId, ...(a.optionId !== undefined ? { optionId: a.optionId } : {}), ...(a.text !== undefined ? { text: a.text } : {}) }));
     let refusal: string | undefined;
     try {
-      await ctx.integrations.invoke("agent.answer", { workId: agent.workId!, answers: sending });
+      await answerWork(rec.owner, agent.workId!, sending);
     } catch (e) {
       if (!refusedBy(e)) return later(ctx, kind, id, { ...agent, error: errorText(e) });
       refusal = errorText(e);
@@ -222,7 +223,7 @@ export async function step(ctx: MutationCtx, kind: Kind, id: string, next?: stri
 
   let work: any;
   try {
-    work = await ctx.integrations.invoke("agent.read", { workId: agent.workId! });
+    work = await readWork(rec.owner, agent.workId!);
   } catch (e) {
     return later(ctx, kind, id, { ...agent, error: errorText(e) });
   }
