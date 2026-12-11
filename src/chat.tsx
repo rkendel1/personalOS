@@ -329,7 +329,8 @@ export function Chat({ conversationId, onConversation, onError, name, compose }:
         <div ref={end} />
       </div>
 
-      <form className="composer" hidden={unavailable} onSubmit={(e) => (e.preventDefault(), void submit(draft))}>
+      {!unavailable && (
+      <form className="composer" onSubmit={(e) => (e.preventDefault(), void submit(draft))}>
         <textarea ref={input} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={onKey} placeholder="Ask, tell, or remind…" rows={1} aria-label="Message" maxLength={4000} />
         {pending ? (
           <button type="button" className="send stop" onClick={() => turn.cancel()} aria-label="Stop">
@@ -341,6 +342,7 @@ export function Chat({ conversationId, onConversation, onError, name, compose }:
           </button>
         )}
       </form>
+      )}
     </div>
   );
 }
