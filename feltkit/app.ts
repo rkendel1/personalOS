@@ -10,6 +10,7 @@
  * other's data.
  */
 import { feltkit, s } from "@feltdb/feltkit";
+import { singleSignOn } from "./_sso.js";
 import { AGENT_CAPABILITIES, CAPABILITIES } from "./_authority.js";
 
 /** What a person who owns an assistant may do. */
@@ -71,6 +72,9 @@ const BRIDGE = ["interactions.receive", "identity.resolve", "jobs.create", "jobs
  */
 const XADAPTER = ["x.read", "x.post", "x.receive", "x.poll", "identity.resolve", "jobs.create", "jobs.execute", "notifications.send", "webhooks.emit", "webhooks.deliver", "reminders.fire"];
 
+/** The deployment's single sign-on (feltkit/_sso.ts): with it, the only way in. */
+const sso = singleSignOn();
+
 export const app = feltkit({
   name: "personalos",
   description: "A personal assistant: conversations, memory, tasks, reminders and a daily briefing, with an auditable action log.",
@@ -95,7 +99,7 @@ export const app = feltkit({
     agent: [],
     admin: ["intelligence.*", "credential.*", "configuration.*", "jobs.*", "schedules.*", "webhooks.*", "feltkit.operations.*", "feltkit.authority.agents"],
   },
-  auth: { accounts: { roles: ["owner"] } },
+  auth: { accounts: { roles: ["owner"], ...(sso ? { password: false } : {}) }, ...(sso ? { providers: sso.providers } : {}) },
   dev: {
     users: [
       { id: "ada", name: "Ada Lovelace", roles: ["owner", "admin"] },
