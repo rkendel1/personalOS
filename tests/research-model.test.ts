@@ -236,6 +236,27 @@ test("a step applies only where it found the run: a duplicate (a job re-run afte
   } finally { await t.close(); configureOpenAiSearch(false); }
 });
 
+test("a step changes only the run's own progress: never whose run it is, or the conversation, invocation or budget it is bound to", async () => {
+  configureOpenAiSearch(true);
+  const t = await createTestApp();
+  try {
+    await t.as("ada").mutation(api.memory.add, { kind: "project", subject: "feltkit", content: "FeltKit is a TypeScript framework for internal tools." });
+    await t.as("grace").mutation(api.memory.add, { kind: "project", subject: "feltkit", content: "FeltKit is a TypeScript framework for internal tools." });
+    const mine = await t.as("grace").action(api.research.begin, { text: "Find me some new customers for FeltKit" });
+    const step = { phase: "searching", ms: 1, outcome: "test" };
+    for (const patch of [{ owner: "ada" }, { conversationId: "conv_of_ada" }, { invocationId: "inv_x" }, { budget: { reserved: 0 } }, { cancelRequested: true }, { seed: { url: "https://x.example/" } }]) {
+      const { run } = await t.as("grace").query(api.research.get, { runId: mine.runId });
+      await assert.rejects(
+        t.as("grace").mutation(api.researchstate.advance, { runId: run.id, expectUpdatedAt: run.updatedAt, patch, reply: "planted", step, next: false }),
+        (e: any) => e.code === "INVALID_ARGUMENT", `patch ${Object.keys(patch)[0]} refused`,
+      );
+    }
+    const after = (await t.as("grace").query(api.research.get, { runId: mine.runId })).run;
+    assert.equal(after.status, "running");
+    assert.equal((await t.as("ada").query(api.research.list, {})).some((r: any) => r.id === mine.runId), false, "the run did not move into Ada's account");
+  } finally { await t.close(); configureOpenAiSearch(false); }
+});
+
 test("the model's provider refusing (as an over-quota 429 does) degrades the plan to the rules, with the provider's error kept as evidence", async () => {
   configureOpenAiSearch(true);
   usePages();

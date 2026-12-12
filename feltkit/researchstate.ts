@@ -227,6 +227,13 @@ export const ZERO_USAGE = { generations: 0, inputTokens: 0, outputTokens: 0, mod
  * nothing. Sources are inserted; `pagesFor` attaches the new page sources to a candidate; the next
  * step is queued only if this one committed.
  */
+/**
+ * What binds a run to a person and to other records. A step reports progress; it never changes whose run it is, the
+ * conversation it answers in, the invocation it serves, what was shared to start it, its budget reservation or its
+ * cancellation (each has its own function, with its own checks).
+ */
+const BINDING = ["owner", "conversationId", "invocationId", "seed", "budget", "cancelRequested", "cancelledBy", "request", "discovery", "createdAt", "id"] as const;
+
 export const advance = app.mutation({
   access: "research.work",
   args: {
@@ -248,6 +255,8 @@ export const advance = app.mutation({
   handler: async (ctx, a) => {
     const run = await ctx.db.get(researchRuns, a.runId);
     if (!run || run.owner !== ops.me(ctx)) fail("NOT_FOUND", "research run not found");
+    const binding = BINDING.filter((k) => Object.prototype.hasOwnProperty.call(a.patch, k));
+    if (binding.length) fail("INVALID_ARGUMENT", `A research step cannot change ${binding.join(", ")}.`);
     if (run.status !== "running" || run.cancelRequested || run.updatedAt !== a.expectUpdatedAt) return { applied: false, sourceIds: [] };
     const now = Date.now();
     const sourceIds: string[] = [];
